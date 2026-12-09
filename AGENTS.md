@@ -41,6 +41,16 @@ There are two repositories (GitHub owner `joemcf09`):
 - Never delete or overwrite data without asking.
 - Branch from `main` for every change. Never commit straight to `main`.
 
+### Administrative configurability
+
+When a feature introduces airline policies, simulation parameters, economic assumptions or optional functionality,
+evaluate which decisions belong to airline staff. Put applicable controls in the relevant Staff section and reuse
+existing settings storage and permissions. Describe the effect, units, allowed values and backward-compatible default.
+Support restoring defaults where appropriate. Validate on the server and preserve settings through restarts, updates,
+backups and restoration. Define when changes take effect and protect existing bookings, commitments and history.
+Include the controls and persistence in acceptance criteria and regression tests. Document why any administrator-relevant
+parameter remains in code. Expose internal constants only when staff have a legitimate use for them.
+
 ## 3. Workflow for a change (pac-acars)
 
 ```bash

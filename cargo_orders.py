@@ -8,8 +8,8 @@ station, and loaded onto a flight like any other waiting freight.
 Each order has a deadline. One nobody picks up is rolled to "another carrier" a day after its deadline: the box
 still gets delivered, just not by PAC. The cost is realistic rather than a fake penalty: PAC loses the revenue it
 could have flown (reported for the record, no cash leaves the treasury) and the shipper's account standing drops,
-so it tenders less freight to PAC afterwards. Pilots are never penalized. Stocking runs at most every 30 minutes,
-when someone opens a cargo page, so there's no background process to keep alive.
+so it tenders less freight to PAC afterwards. Pilots are never penalized. Stocking is checked when someone opens
+a cargo page, with a configurable minimum interval between runs.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ import warehouses
 import shipments
 
 ORDER_PILOT = "PAC-OPS"
-TICK_S = 30 * 60
+RESTOCK_INTERVAL = {"default": 30, "min": 10, "max": 1440}
 HUBS = ("KCVG", "KMIA", "LIMC", "OMDW", "VHHH", "PANC")
 SERVICE_HOURS = {"EXPRESS": 36, "PRIORITY": 48, "TEMP CONTROLLED": 48, "TEMP CONTROLLED FROZEN": 48, "LIVE ANIMALS": 36,
                  "DANGEROUS GOODS": 96, "VALUABLES": 48, "AOG": 24, "HUMANITARIAN": 72}
@@ -39,8 +39,12 @@ def policy(st):
             return max(lo, min(hi, int(float(st.get(k, d)))))
         except (TypeError, ValueError):
             return d
+    interval = st.get("cargo_orders_interval_minutes", RESTOCK_INTERVAL["default"])
+    if type(interval) is not int or not RESTOCK_INTERVAL["min"] <= interval <= RESTOCK_INTERVAL["max"]:
+        interval = RESTOCK_INTERVAL["default"]
     return {"enabled": st.get("cargo_orders_enabled", True) is not False, "hub_target": num("cargo_orders_hub_target", 6, 0, 40),
-            "station_target": num("cargo_orders_station_target", 2, 0, 20), "stations": num("cargo_orders_stations", 12, 0, 60)}
+            "station_target": num("cargo_orders_station_target", 2, 0, 20), "stations": num("cargo_orders_stations", 12, 0, 60),
+            "interval_minutes": interval}
 
 
 def stations(routes, n):
@@ -213,13 +217,14 @@ def tick(con, routes, fleet, pilot, st, now=None, force=False):
         return out
     con.execute("CREATE TABLE IF NOT EXISTS cargo_orders_state (id INTEGER PRIMARY KEY CHECK(id=1), last REAL NOT NULL)")
     last = con.execute("SELECT last FROM cargo_orders_state WHERE id=1").fetchone()
-    if not force and last and now - last[0] < TICK_S:
+    interval_s = pol["interval_minutes"] * 60
+    if not force and last and now - last[0] < interval_s:
         return out
     con.execute("INSERT INTO cargo_orders_state (id, last) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET last=excluded.last", (now,))
     out["withdrawn"] = withdraw_stale(con, now)
     routes = list(routes)
     learn(routes)
-    rng = random.Random(f"orders|{int(now // TICK_S)}")
+    rng = random.Random(f"orders|{int(now // interval_s)}")
     try:
         reps = lane_rep.compute(con, now)
         accounts.refresh(con, now)

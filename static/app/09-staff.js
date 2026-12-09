@@ -210,10 +210,10 @@ function renderStaff() {
   const d = S.staff;
   const pendingReviews = d.reviews.filter(r => r.review_status === "Pending").length;
   const pendingApps = d.applications.filter(a => a.status === "Pending").length;
-  const tabs = [["ceo", "CEO desk", 0], ["market", "Fleet market", 0], ["complaints", "Complaints", 0], ["roles", "Roles", 0], ["reports", "Problem reports", 0], ["flightops", "Flight support", 0], ["exceptions", "Exceptions", 0], ["health", "Operations health", 0], ["usage", "Usage", 0], ["campaigns", "Cargo campaigns", 0], ["relief", "Relief missions", 0], ["cargostock", "Cargo stock", 0], ["reviews", "PIREP review", pendingReviews], ["applications", "Applications", pendingApps], ["transfers", "Transfer hours", d.transfer_pending || 0], ["activity", "Activity", d.activity_overdue || 0], ["engagement", "Engagement", d.engagement_pending || 0], ["roster", "Roster", 0], ["support", "Pilot support view", 0],
+  const tabs = [["ceo", "CEO desk", 0], ["market", "Fleet market", 0], ["complaints", "Complaints", 0], ["roles", "Roles", 0], ["reports", "Problem reports", 0], ["flightops", "Flight support", 0], ["exceptions", "Exceptions", 0], ["health", "Operations health", 0], ["usage", "Usage", 0], ["campaigns", "Cargo campaigns", 0], ["relief", "Relief missions", 0], ["cargostock", "Cargo stock", 0], ["missiongen", "Mission Generation", 0], ["reviews", "PIREP review", pendingReviews], ["applications", "Applications", pendingApps], ["transfers", "Transfer hours", d.transfer_pending || 0], ["activity", "Activity", d.activity_overdue || 0], ["engagement", "Engagement", d.engagement_pending || 0], ["roster", "Roster", 0], ["support", "Pilot support view", 0],
     ["news", "News", 0], ["mx", "Maintenance", d.airframes.reduce((n, a) => n + (a.open_items || []).length, 0)], ["types", "Fleet types", 0], ["pphotos", "Partner photos", 0], ["airframes", "Airframes", d.airframes.filter(a => ["Maintenance", "Inspection", "A-check due", "Heavy check due", "Heavy check", "Damaged"].includes(a.status)).length], ["events", "Events", 0], ["site", "Site and rules", 0]];
   const GROUPS = [["Company", ["ceo", "market", "complaints", "roles"]], ["Pilots", ["reviews", "applications", "transfers", "activity", "engagement", "roster", "support"]],
-    ["Operations", ["flightops", "exceptions", "reports", "health", "usage", "events", "news"]], ["Cargo", ["campaigns", "relief", "cargostock"]], ["Fleet", ["airframes", "mx", "types", "pphotos"]], ["Settings", ["site"]]];
+    ["Operations", ["flightops", "exceptions", "reports", "health", "usage", "events", "news"]], ["Cargo", ["campaigns", "relief", "cargostock", "missiongen"]], ["Fleet", ["airframes", "mx", "types", "pphotos"]], ["Settings", ["site"]]];
   const ceoOnly = ["ceo", "market", "roles"];   // the CEO's desk, spending company money and handing out roles
   const T = Object.fromEntries(tabs.filter(t => d.is_ceo || !ceoOnly.includes(t[0])).map(t => [t[0], t]));
   if (!T[S.staffTab]) S.staffTab = "reviews";
@@ -226,7 +226,7 @@ function renderStaff() {
     <div id="staffBody"></div>`;
   document.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { const ks = GROUPS.find(([g]) => g === b.dataset.sg)[1]; S.staffTab = ks.find(k => T[k]?.[2]) || ks.find(k => T[k]) || ks[0]; renderStaff(); });
   document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { S.staffTab = b.dataset.st; renderStaff(); });
-  ({ ceo: staffCeo, market: staffMarket, complaints: staffComplaints, roles: staffRoles, reports: staffProblemReports, flightops: staffFlightOps, exceptions: staffOpsExceptions, health: staffOperationsHealth, usage: staffUsage, campaigns: staffCargoCampaigns, relief: staffRelief, cargostock: staffCargoStock, reviews: staffReviews, applications: staffApps, transfers: staffTransfers, activity: staffActivity, engagement: staffEngagement, roster: staffRoster, support: staffPilotSupport, news: staffNews, mx: staffMx, types: staffTypes, pphotos: staffPartnerPhotos, airframes: staffAirframes, events: staffEvents, site: staffSite })[S.staffTab]();
+  ({ ceo: staffCeo, market: staffMarket, complaints: staffComplaints, roles: staffRoles, reports: staffProblemReports, flightops: staffFlightOps, exceptions: staffOpsExceptions, health: staffOperationsHealth, usage: staffUsage, campaigns: staffCargoCampaigns, relief: staffRelief, cargostock: staffCargoStock, missiongen: staffMissionGeneration, reviews: staffReviews, applications: staffApps, transfers: staffTransfers, activity: staffActivity, engagement: staffEngagement, roster: staffRoster, support: staffPilotSupport, news: staffNews, mx: staffMx, types: staffTypes, pphotos: staffPartnerPhotos, airframes: staffAirframes, events: staffEvents, site: staffSite })[S.staffTab]();
 }
 async function staffPilotSupport() {
   const host = $("#staffBody");
@@ -418,7 +418,56 @@ async function staffEngagement() {
     tb.disabled = false; tb.textContent = w;
   };
 }
-/* Staff › Activity: every pilot's next-flight-due date, who is on leave and who is overdue */
+async function staffMissionGeneration() {
+  const body = $("#staffBody");
+  body.innerHTML = '<p class="muted">Loading mission generation settings…</p>';
+  let data;
+  try { data = await api("/api/staff/mission-generation"); }
+  catch (e) { body.innerHTML = `<div class="notice err">${esc(e.message)}</div>`; return; }
+  const { fields, policy, max_category_weight: maxWeight } = data;
+  const field = (id, label, value, min, max, step, help) => `
+    <div class="staff-mission-field">
+      <label for="${id}">${esc(label)}</label>
+      <input id="${id}" type="number" min="${min}" max="${max}" step="${step}" required value="${value}" aria-describedby="${id}-help">
+      <small class="muted" id="${id}-help">${esc(help)}</small>
+    </div>`;
+  const categories = Object.entries(policy.category_weights);
+  body.innerHTML = `<form>
+    <h2>Live mission board</h2>
+    <p class="muted">Settings apply as the worker fills open slots. The local target is shared across the board.</p>
+    <div class="staff-mission-fields">${Object.entries(fields).map(([key, f]) =>
+      field("mg-" + key, f.label, policy[key], f.min, f.max, key === "min_days" || key === "max_days" ? "any" : 1,
+        `${f.help} Default ${f.default} ${f.unit}. Range ${f.min}–${f.max}.`)).join("")}</div>
+    <h2>Scenario category weights</h2>
+    <p class="muted">The default is 1.00. Set 2.00 for double the relative selection weight, 0.50 for half, or 0.00 to stop new offers from that scenario category. The classic mission share is set separately.</p>
+    <div class="staff-mission-fields">${categories.map(([name, value], i) =>
+      field("mg-category-" + i, name, value, 0, maxWeight, "any", `Multiplier. Range 0–${maxWeight}.`)).join("")}</div>
+    <div class="row">
+      <button class="btn small" type="submit">Save</button>
+      <button class="btn ghost small" type="button" id="mg-restore">Restore Defaults</button>
+      <span role="status" id="mg-status"></span>
+    </div>
+  </form>`;
+  const input = key => body.querySelector("#mg-" + key);
+  const status = input("status");
+  input("restore").onclick = () => {
+    for (const [key, f] of Object.entries(fields)) input(key).value = f.default;
+    categories.forEach((_, i) => { input("category-" + i).value = 1; });
+    status.textContent = "Defaults loaded. Save to apply.";
+  };
+  body.querySelector("form").onsubmit = async e => {
+    e.preventDefault();
+    const save = e.submitter;
+    save.disabled = true;
+    try {
+      const values = Object.fromEntries(Object.keys(fields).map(key => [key, input(key).valueAsNumber]));
+      values.category_weights = Object.fromEntries(categories.map(([name], i) => [name, input("category-" + i).valueAsNumber]));
+      await api("/api/settings", { method: "POST", body: { mission_generation: values } });
+      status.textContent = "Saved for future generation.";
+    } catch (err) { status.textContent = err.message; }
+    finally { save.disabled = false; }
+  };
+}
 async function staffCargoStock() {
   const body = $("#staffBody");
   body.innerHTML = `<p class="muted">Loading cargo stock…</p>`;
@@ -427,13 +476,15 @@ async function staffCargoStock() {
   const P = d.policy;
   const when = d.last_stocked ? new Date(d.last_stocked * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "not yet";
   body.innerHTML = `<div class="notice" style="margin:0 0 12px;${P.enabled ? "" : "border-color:var(--line)"}"><label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="stockOn" ${P.enabled ? "checked" : ""}> Customer orders ${P.enabled ? "on" : "off"}</label>
-    <p style="margin:6px 0 0;font-size:14px">${P.enabled ? "PAC's hubs and busiest stations keep real-company freight waiting for pilots, topped up at most every 30 minutes. Orders nobody flies go to another carrier a day after their deadline." : "Off: no new orders are created. Orders already waiting stay until they're flown or their deadline passes."}</p></div>
+    <p style="margin:6px 0 0;font-size:14px">${P.enabled ? "PAC's hubs and busiest stations keep real-company freight waiting for pilots, topped up when due. Orders nobody flies go to another carrier a day after their deadline." : "Off: no new orders are created. Orders already waiting stay until they're flown or their deadline passes."}</p></div>
     <form id="stockForm" class="row" style="gap:14px;align-items:flex-end;margin-bottom:10px">
       <label>Shipments waiting at each hub<br><input name="hub" type="number" min="0" max="40" value="${P.hub_target}" style="width:90px"></label>
       <label>At each other station<br><input name="station" type="number" min="0" max="20" value="${P.station_target}" style="width:90px"></label>
       <label>How many other stations<br><input name="stations" type="number" min="0" max="60" value="${P.stations}" style="width:90px"></label>
+      <label>Restock interval (minutes)<br><input aria-describedby="stockIntervalHelp" name="interval" type="number" required min="${d.restock_interval.min}" max="${d.restock_interval.max}" value="${P.interval_minutes}" style="width:90px"></label>
       <button class="btn small" type="submit">Save</button>
       <button class="btn ghost small" type="button" id="stockNow">Restock now</button></form>
+    <p class="muted" id="stockIntervalHelp">Minimum time between automatic top-ups when a cargo page is opened. Default ${d.restock_interval.default} minutes. Range ${d.restock_interval.min}–${d.restock_interval.max}.</p>
     <p class="muted" style="max-width:90ch;font-size:14px">Hubs: ${d.hubs.map(esc).join(", ")}. The other stations are the ones with the most scheduled departures. A target is a minimum: freight pilots leave behind adds to it. About ${Math.round(d.truck_share * 100)}% of new orders go to a town near a PAC destination with the last leg by truck. Freight on a booking left unflown for ${d.idle_release_h / 24} days goes back on the shelf. Last restocked: ${esc(when)}.</p>
     <div class="aar-wrap"><table class="aar-table"><thead><tr><th>Station</th><th class="r">Target</th><th class="r">Waiting now</th><th class="r">Of which customer orders</th><th class="r">Weight</th><th>Shed</th></tr></thead><tbody>
     ${d.stations.map(x => `<tr><td><b class="mono">${esc(x.icao)}</b> ${esc(x.city || "")} ${x.hub ? '<span class="tag dark">Hub</span>' : ""}</td><td class="r">${x.target}</td><td class="r ${x.waiting < x.target ? "aar-bad" : ""}">${x.waiting}</td><td class="r">${x.orders}</td><td class="r mono">${fmt(x.weight_lbs)} lb</td><td>${x.shed_pct}% <small class="muted">${esc(x.shed_level)} · room for ${fmt(x.shed_capacity)} lb</small></td></tr>`).join("")}
@@ -444,7 +495,7 @@ async function staffCargoStock() {
   };
   $("#stockForm").onsubmit = async e => {
     e.preventDefault(); const f = e.target;
-    try { await api("/api/settings", { method: "POST", body: { cargo_orders_hub_target: +f.hub.value, cargo_orders_station_target: +f.station.value, cargo_orders_stations: +f.stations.value } }); toast("Saved. Stations top up on the next restock."); staffCargoStock(); }
+    try { await api("/api/settings", { method: "POST", body: { cargo_orders_hub_target: +f.hub.value, cargo_orders_station_target: +f.station.value, cargo_orders_stations: +f.stations.value, cargo_orders_interval_minutes: f.elements.interval.valueAsNumber } }); toast("Saved. Stations top up on the next restock."); staffCargoStock(); }
     catch (err) { toast(err.message); }
   };
   $("#stockNow").onclick = async () => {
@@ -452,6 +503,7 @@ async function staffCargoStock() {
     catch (err) { toast(err.message); }
   };
 }
+/* Staff › Activity: every pilot's next-flight-due date, who is on leave and who is overdue */
 async function staffActivity() {
   const body = $("#staffBody");
   body.innerHTML = `<p class="muted">Loading activity…</p>`;

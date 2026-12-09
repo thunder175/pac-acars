@@ -195,8 +195,8 @@ def exercise(A, root):
     print("ok backhaul spare capacity, joint cargo cube and prepaid recovery billing")
 
     # Exercise the actual worker snapshot and compare its published JSON with that generated on the snapshot.
-    call(founder, "/api/settings", rules)
-    with patch.object(va, "LIVE_HERE_MIN", 0), patch.object(va, "CLASSIC_SHARE", 0), patch.object(missiongen, "SCENARIOS", [market]):
+    call(founder, "/api/settings", {**rules, "mission_generation": {"local_target": 0, "classic_percent": 0}})
+    with patch.object(missiongen, "SCENARIOS", [market]):
         with patch.object(va, "refresh_jobs_today", lambda **kw: None), patch.object(va, "refresh_urgent_missions", lambda **kw: None):
             assert mission_worker._run_once()
     with A.db() as con:

@@ -17,6 +17,63 @@ airport note goes into the briefing and the dossier), "handling" (special-cargo 
 
 ANY = "*"  # "from wherever the pilot is" (or a hub): generic work
 
+BOARD_FIELDS = {
+    "board_size": dict(label="Live mission board size", default=14, min=1, max=28, unit="offers",
+                       help="Target for open live offers. Lowering it lets existing offers expire on schedule."),
+    "local_target": dict(label="Minimum local departure target", default=3, min=0, max=28, unit="offers",
+                         help="The shared board tries to fill this many slots from the worker's current focus airport."),
+    "min_days": dict(label="Minimum mission lifetime", default=1.5, min=0.5, max=30, unit="days",
+                     help="Shortest time a new offer can stay open."),
+    "max_days": dict(label="Maximum mission lifetime", default=6.0, min=0.5, max=30, unit="days",
+                     help="Longest time a new offer can stay open."),
+    "repeat_days": dict(label="Scenario repeat interval", default=10, min=0, max=30, unit="days",
+                        help="How long before a scenario can return on the same route. Zero turns off the timed interval."),
+    "classic_percent": dict(label="Classic mission selection share", default=20, min=0, max=100, unit="%",
+                            help="Chance of drawing a hand-written classic after local departures are considered."),
+}
+MAX_CATEGORY_WEIGHT = 5
+
+
+def board_categories():
+    return sorted({sc["category"] for sc in SCENARIOS})
+
+
+def validate_board_policy(values):
+    """Validate a complete or partial policy. Unspecified fields use shipped defaults."""
+    if not isinstance(values, dict) or values.keys() - BOARD_FIELDS.keys() - {"category_weights"}:
+        raise ValueError("Use the listed mission generation settings.")
+    policy = {}
+    for key, field in BOARD_FIELDS.items():
+        value = values.get(key, field["default"])
+        valid_type = type(value) in (int, float) if type(field["default"]) is float else type(value) is int
+        if not valid_type or not field["min"] <= value <= field["max"]:
+            raise ValueError(f'{field["label"]} must be between {field["min"]} and {field["max"]} {field["unit"]}.')
+        policy[key] = value
+    if policy["local_target"] > policy["board_size"]:
+        raise ValueError("The local departure target cannot exceed the board size.")
+    if policy["min_days"] > policy["max_days"]:
+        raise ValueError("Minimum mission lifetime cannot exceed maximum mission lifetime.")
+    weights = values.get("category_weights", {})
+    categories = board_categories()
+    if not isinstance(weights, dict) or weights.keys() - set(categories):
+        raise ValueError("Use the listed mission categories.")
+    if any(type(w) not in (int, float) or not 0 <= w <= MAX_CATEGORY_WEIGHT for w in weights.values()):
+        raise ValueError(f"Category weights must be between 0 and {MAX_CATEGORY_WEIGHT}.")
+    policy["category_weights"] = {category: weights.get(category, 1.0) for category in categories}
+    return policy
+
+
+def board_policy(settings):
+    raw = settings.get("mission_generation", {})
+    # A deployment may add or retire authored categories. Only retain weights for current categories.
+    if isinstance(raw, dict) and isinstance(raw.get("category_weights"), dict):
+        categories = set(board_categories())
+        raw = {**raw, "category_weights": {k: v for k, v in raw["category_weights"].items() if k in categories}}
+    try:
+        return validate_board_policy(raw)
+    except ValueError:
+        return validate_board_policy({})
+
 SCENARIOS = [
     # ------------------------------------------------------------------ humanitarian and disaster relief (seasonal)
     {"key": "hurricane", "category": "Humanitarian", "priority": "Critical", "months": [6, 7, 8, 9, 10, 11], "weight": 3, "size": "heavy",

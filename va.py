@@ -1576,11 +1576,6 @@ def station_api(icao):
 
 
 # ---------------------------------------------------------------- the living mission board
-LIVE_BOARD_SIZE = 14            # open missions on the board (plus the line checkride)
-LIVE_HERE_MIN = 3               # at least this many leave from where the pilot is
-LIVE_DAYS = (1.5, 6.0)          # each mission is open for this many days
-LIVE_NO_REPEAT_DAYS = 10        # the same scenario on the same route doesn't come back sooner
-CLASSIC_SHARE = 0.2             # share of new slots that bring back a hand-written classic mission
 LIVE_HUBS = ["KCVG", "LIMC", "KMIA", "OMDW", "VHHH", "PANC"]
 PRIORITY_MULT = {"Standard": 1.0, "High": 1.15, "Critical": 1.3}
 
@@ -1764,6 +1759,10 @@ def refresh_mission_board(here=None):
     import missiongen as MG
     import cargo_demand
     rules = C["settings"]()
+    policy = MG.board_policy(rules)
+    board_size, local_target = policy["board_size"], policy["local_target"]
+    lifetimes = policy["min_days"], policy["max_days"]
+    multipliers = policy["category_weights"]
     demand_context = (rules, cargo_demand.load_policy() if cargo_demand.enabled(rules) else None)
     now = time.time()
     here = here or HOME_BASE
@@ -1775,62 +1774,57 @@ def refresh_mission_board(here=None):
         con.execute("UPDATE live_missions SET status='expired' WHERE status='open' AND scenario_key LIKE 'ferry_mro|%'")
         con.execute("DELETE FROM live_missions WHERE status IN ('expired','completed') AND created < ?", (now - 30 * 86400,))
         open_ = [dict(r) for r in con.execute("SELECT * FROM live_missions WHERE status='open' ORDER BY created")]
-        recent = {r[0] for r in con.execute("SELECT scenario_key FROM live_missions WHERE created > ?", (now - LIVE_NO_REPEAT_DAYS * 86400,))}
-        # Grand Prix season: in the days after a race, make sure the flyaway leg to the next circuit is on the board.
+        recent = {r[0] for r in con.execute(
+            "SELECT scenario_key FROM live_missions WHERE created > ? OR status IN ('open', 'booked')",
+            (now - policy["repeat_days"] * 86400,))}
+        local_open = sum(1 for r in open_ if json.loads(r["data"])["origin"]["icao"] == here)
+        # Give the calendar flyaway a free slot without withdrawing an existing offer.
         leg = _race_flyaway_leg(dt.datetime.now(dt.timezone.utc))
-        flyaway_added = False
-        if leg:
+        if leg and len(open_) < board_size:
             oc, dc = leg
             lkey = f"motorsport|{oc}|{dc}"
             ms = next((s for s in MG.SCENARIOS if s["key"] == "motorsport"), None)
-            # once per race: after its 5 days on the board it doesn't come back within the no-repeat window
-            if ms and oc in C["AIRPORTS"] and dc in C["AIRPORTS"] and lkey not in recent and not con.execute(
-                    "SELECT 1 FROM live_missions WHERE scenario_key=? AND status IN ('open','booked')", (lkey,)).fetchone():
+            local_slots = max(0, local_target - local_open)
+            if (ms and multipliers[ms["category"]] > 0 and (oc == here or len(open_) + local_slots < board_size)
+                    and oc in C["AIRPORTS"] and dc in C["AIRPORTS"] and lkey not in recent):
                 rng2 = random.Random(f"ms|{oc}|{dc}")
                 fm = _scenario_mission(rng2, ms, con, here, recent, origin=oc, dest=dc, demand_context=demand_context)
                 fid = _new_live_id(con, rng2) if fm else None
                 if fid:
-                    exp = now + 5 * 86400
+                    exp = now + max(lifetimes[0], min(5, lifetimes[1])) * 86400
                     fm.update(id=fid, live=True, created=now, expires=exp)
                     con.execute("INSERT OR REPLACE INTO live_missions (id, data, scenario_key, created, expires, status) VALUES (?,?,?,?,?, 'open')",
                                 (fid, json.dumps(fm), lkey, now, exp))
                     recent.add(lkey)
                     open_.append({"data": json.dumps(fm), "scenario_key": lkey})
-                    flyaway_added = True
-        # When the flyaway was just added, keep room for the board's full set: it can push the board over its size, or take
-        # the slot that was due to a mission from where the pilot is. The missions closest to expiring (not from here) make way.
-        here_now = sum(1 for r in open_ if json.loads(r["data"])["origin"]["icao"] == here)
-        while flyaway_added and len(open_) > LIVE_BOARD_SIZE - max(0, LIVE_HERE_MIN - here_now):
-            soon = min((r for r in open_ if not str(r.get("scenario_key", "")).startswith("motorsport|")
-                        and json.loads(r["data"])["origin"]["icao"] != here and r.get("id")),
-                       key=lambda r: r.get("expires") or 0, default=None)
-            if not soon:
-                break
-            con.execute("UPDATE live_missions SET status='expired' WHERE id=? AND status='open'", (soon["id"],))
-            open_.remove(soon)
-        need = LIVE_BOARD_SIZE - len(open_)
+                    local_open += oc == here
+        need = board_size - len(open_)
         if need > 0:
             rng = random.Random(f"{now // 600}|{len(open_)}|{here}")
-            here_open = sum(1 for r in open_ if json.loads(r["data"])["origin"]["icao"] == here)
-            in_season = [sc for sc in MG.SCENARIOS if sc["key"] != "ferry_mro" and (not sc["months"] or month in sc["months"])]
-            weights = [sc["weight"] * (1.6 if sc["months"] else 1.0) for sc in in_season]
+            in_season = [sc for sc in MG.SCENARIOS if sc["key"] != "ferry_mro" and multipliers[sc["category"]] > 0
+                         and (not sc["months"] or month in sc["months"])]
+            weights = [sc["weight"] * (1.6 if sc["months"] else 1.0) * multipliers[sc["category"]] for sc in in_season]
+            local = [sc for sc in in_season if sc["from"] == MG.ANY or here in sc["from"]]
+            local_weights = [multipliers[sc["category"]] for sc in local]
+            # Local draws were uniform. Keep the seeded draw when all eligible multipliers are equal.
+            weighted_local = len(set(local_weights)) > 1
             classics = [m for k, m in C["MISSIONS"].items() if k != CHECKRIDE_ID]
+            classic_share = policy["classic_percent"] / 100
             tries = 0
-            while need > 0 and tries < 80:
+            while need > 0 and tries < 80 and (in_season or (classics and classic_share)):
                 tries += 1
                 m = None
-                if here_open < LIVE_HERE_MIN:
-                    local = [sc for sc in in_season if sc["from"] == MG.ANY or here in sc["from"]]
-                    if local:
-                        m = _scenario_mission(rng, rng.choice(local), con, here, recent, origin=here, demand_context=demand_context)
+                if local and local_open < local_target:
+                    sc = rng.choices(local, local_weights)[0] if weighted_local else rng.choice(local)
+                    m = _scenario_mission(rng, sc, con, here, recent, origin=here, demand_context=demand_context)
                     if m:
-                        here_open += 1
-                elif classics and rng.random() < CLASSIC_SHARE:
+                        local_open += 1
+                elif classics and rng.random() < classic_share:
                     c = rng.choice(classics)
                     key = f"classic|{c['id']}"
                     if key not in recent and not con.execute("SELECT 1 FROM live_missions WHERE id=? AND status IN ('open','booked')", (c["id"],)).fetchone():
                         m = {**c, "classic": True}
-                else:
+                elif in_season:
                     m = _scenario_mission(rng, rng.choices(in_season, weights)[0], con, here, recent, demand_context=demand_context)
                 if not m:
                     continue
@@ -1838,7 +1832,7 @@ def refresh_mission_board(here=None):
                 mid = m["id"] if m.get("classic") else _new_live_id(con, rng)
                 if not mid:
                     break
-                expires = now + rng.uniform(*LIVE_DAYS) * 86400
+                expires = now + rng.uniform(*lifetimes) * 86400
                 m.update(id=mid, live=True, created=now, expires=expires)
                 con.execute("INSERT OR REPLACE INTO live_missions (id, data, scenario_key, created, expires, status) VALUES (?,?,?,?,?, 'open')",
                             (mid, json.dumps(m), key, now, expires))

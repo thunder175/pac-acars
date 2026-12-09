@@ -34,6 +34,7 @@ from tracker import FlightRecorder, PHASES, zulu, expected_engines
 import flight_timing
 import volume
 import va
+import missiongen
 import analysis
 import dispatch
 import wb
@@ -196,7 +197,8 @@ DEFAULT_SETTINGS = {"pilot_name": "", "pilot_id": "PAC0001", "simbrief_username"
                     "discord_dispatch_urgent": True, "discord_dispatch_per_hour": 4,
                     "discord_recap_enabled": True, "discord_ch_recap": "", "discord_recap_last": "", "discord_ch_butter": "butter-board", "discord_butter_fpm": 100,
                     "discord_pilot_role": "PAC Pilot", "discord_staff_role": "PAC Staff", "discord_rank_roles": True,
-                    "si_enabled": False, "si_va_key": "", "si_coupon": "", "si_dispatcher_freq": "118.94", "si_notes": ""}
+                    "si_enabled": False, "si_va_key": "", "si_coupon": "", "si_dispatcher_freq": "118.94", "si_notes": "",
+                    "mission_generation": {}, "cargo_orders_interval_minutes": cargo_orders.RESTOCK_INTERVAL["default"]}
 
 # Each pilot gets their own flight session, so several pilots can fly at once. state is this request's session;
 # SESSIONS holds them all, keyed by pilot ID.
@@ -1909,6 +1911,16 @@ def save_settings():
     airline = [k for k in DEFAULT_SETTINGS if k in b and k not in PERSONAL_SETTINGS and k not in STAFF_ONLY_SETTINGS]
     if airline and not auth.is_staff():
         return jsonify({"error": "That's for staff only."}), 403
+    if "mission_generation" in airline:
+        try:
+            b["mission_generation"] = missiongen.validate_board_policy(b["mission_generation"])
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+    if "cargo_orders_interval_minutes" in airline:
+        interval = b["cargo_orders_interval_minutes"]
+        limits = cargo_orders.RESTOCK_INTERVAL
+        if type(interval) is not int or not limits["min"] <= interval <= limits["max"]:
+            return jsonify({"error": f'Restock interval must be a whole number from {limits["min"]} to {limits["max"]} minutes.'}), 400
     if "directional_cargo_demand" in airline and type(b["directional_cargo_demand"]) is not bool:
         return jsonify({"error": "Use a Boolean value for directional cargo demand."}), 400
     if "charter_reservation_factor" in airline:
@@ -4851,7 +4863,7 @@ def release_idle_cargo():
 
 
 def stock_cargo_orders():
-    """Top up waiting customer freight at the hubs and busy stations (at most every 30 minutes)."""
+    """Top up waiting customer freight at the hubs and busy stations when the configured interval has elapsed."""
     release_idle_cargo()
     try:
         with db() as con:
@@ -4916,6 +4928,12 @@ def account_freight_api():
                     "account": {k: acc[k] for k in ("score", "tier")} if acc else None})
 
 
+@app.get("/api/staff/mission-generation")
+def staff_mission_generation():
+    return jsonify({"policy": missiongen.board_policy(settings()), "fields": missiongen.BOARD_FIELDS,
+                    "max_category_weight": missiongen.MAX_CATEGORY_WEIGHT})
+
+
 @app.get("/api/staff/cargo-stock")
 def staff_cargo_stock():
     """Staff › Cargo stock: the order settings and what each stocked station is holding right now."""
@@ -4941,13 +4959,14 @@ def staff_cargo_stock():
                     "shed_pct": shed["pct"], "shed_level": shed["level"], "shed_capacity": shed["capacity"],
                     "target": pol["hub_target"] if name in cargo_orders.HUBS else pol["station_target"],
                     "waiting": r.get("n", 0), "orders": r.get("orders", 0) or 0, "weight_lbs": round(r.get("lbs", 0))})
-    return jsonify({"policy": pol, "stations": out, "last_stocked": last, "hubs": list(cargo_orders.HUBS),
+    return jsonify({"policy": pol, "restock_interval": cargo_orders.RESTOCK_INTERVAL,
+                    "stations": out, "last_stocked": last, "hubs": list(cargo_orders.HUBS),
                     "truck_share": cargo_orders.TRUCK_SHARE, "idle_release_h": cargo_network.IDLE_RELEASE_S // 3600})
 
 
 @app.post("/api/staff/cargo-stock/restock")
 def staff_cargo_restock():
-    """Restock now instead of waiting for the next 30-minute window."""
+    """Restock now without waiting for the configured interval."""
     with db() as con:
         r = cargo_orders.tick(con, ROUTES.values(), FLEET, dispatch_pilot(), settings(), force=True)
     return jsonify({"ok": True, **r})

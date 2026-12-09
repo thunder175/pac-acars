@@ -349,6 +349,8 @@ weather.metars = _real_metars
 
 # ---------------------------------------------------------------- the living mission board and partner feed
 print("\nLiving mission board (simulated 20 days)")
+import missiongen  # noqa: E402
+_defaults = missiongen.board_policy({})
 import time as _t  # noqa: E402
 _real_time = _t.time
 _T = [_real_time()]
@@ -359,16 +361,16 @@ try:
         va.refresh_mission_board(here=va.pilot_location())
         _board = [m for m in va.mission_board() if m.get("live")]
         _sizes.add(len(_board))
-        _short += sum(1 for m in _board if m["origin"]["icao"] == va.pilot_location()) < va.LIVE_HERE_MIN
+        _short += sum(1 for m in _board if m["origin"]["icao"] == va.pilot_location()) < _defaults["local_target"]
         for m in _board:
             if m["id"] in _seen:
                 continue
             _seen.add(m["id"])
             k = f"classic|{m['id']}" if m.get("classic") else f"{m['scenario']}|{m['origin']['icao']}|{m['destination']['icao']}"
-            _repeats += k in _keys and _T[0] - _keys[k] < va.LIVE_NO_REPEAT_DAYS * 86400
+            _repeats += k in _keys and _T[0] - _keys[k] < _defaults["repeat_days"] * 86400
             _keys[k] = _T[0]
         _T[0] += 6 * 3600
-    check("the board always holds its full set", _sizes == {va.LIVE_BOARD_SIZE}, _sizes)
+    check("the board always holds its full set", _sizes == {_defaults["board_size"]}, _sizes)
     check("there's always work from where the pilot is", _short == 0, _short)
     check("the board keeps changing (over 50 different missions)", len(_seen) > 50, len(_seen))
     check("no route repeats within ten days", _repeats == 0, _repeats)

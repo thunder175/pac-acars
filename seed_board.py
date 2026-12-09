@@ -12,7 +12,7 @@ the site is running:
      decides whether the generation loop is the problem.
 
 Then it fills the board, because an empty board is what makes mission_board()
-expensive: it generates LIVE_BOARD_SIZE (14) minus however many are already
+expensive: it generates the configured board size (14 by default) minus however many are already
 open, so an empty board means the maximum amount of work, inside the write
 transaction, on every single call. The site cannot dig itself out of that --
 every attempt times out at 30 seconds and rolls back, so the board stays empty
@@ -61,6 +61,7 @@ def counts(db_path):
 rule("1. Is anything holding the write lock, with the website stopped?")
 
 import app  # noqa: E402  wires up DB_PATH, airports, routes, fleet
+from missiongen import board_policy  # noqa: E402
 import va   # noqa: E402
 
 db_path = str(app.DB_PATH)
@@ -97,11 +98,11 @@ before = counts(db_path)
 for k, v in before.items():
     print(f"  {k:14} {v}")
 
-size = getattr(va, "LIVE_BOARD_SIZE", "?")
-print(f"\n  LIVE_BOARD_SIZE is {size}.")
+size = board_policy(app.settings())["board_size"]
+print(f"\n  Live board target is {size}.")
 if isinstance(before.get("live_open"), int):
     print(f"  Open now: {before['live_open']}, so mission_board() wants to generate "
-          f"{max(0, (size if isinstance(size, int) else 0) - before['live_open'])}")
+          f"{max(0, size - before['live_open'])}")
     print("  missions inside one write transaction. That is the cost we are removing.")
 
 
