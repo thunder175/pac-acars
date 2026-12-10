@@ -181,6 +181,7 @@ def _check_new_password(pw):
 def _sign_in(pid, remember):
     session.clear()
     session["pid"] = pid
+    session["hoppie_csrf_scope"] = secrets.token_urlsafe(18)
     session.permanent = bool(remember)
 
 
