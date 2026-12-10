@@ -50,6 +50,7 @@
 <link rel="stylesheet" href="/static/interline.css?v=20261202il2">
 <link rel="stylesheet" href="/static/missions-refresh.css?v=20261201">
 <link rel="stylesheet" href="/static/group-flight.css?v=20261103b">
+<link rel="stylesheet" href="/static/hoppie-center.css?v=1">
 </head>
 <body>
 <header class="pac-nav-v2">
@@ -108,30 +109,7 @@
   <section class="view" id="view-privacy" hidden><div id="privacyRoot"></div></section>
   <section class="view" id="view-piracy" hidden><div id="piracyRoot"></div></section>
   <!-- ================= Staff ================= -->
-  <section class="view" id="view-staff" hidden>
-    <details id="staffHoppieAudit" style="margin:0 0 1rem;padding:1rem;border:1px solid currentColor;border-radius:8px">
-      <summary style="cursor:pointer;font-weight:600">Hoppie Communications Center — Audit</summary>
-      <p class="muted">Read-only saved records. Refresh reads the database; it never polls Hoppie or transmits messages.</p>
-      <form id="haFilters" style="display:flex;flex-wrap:wrap;align-items:end;gap:.75rem">
-        <label>Journal<br><select id="haSource"><option value="inbox">PACLD inbound receipts</option><option value="ops">PACOPS acknowledgment outcomes</option><option value="printer">Active flight printer</option></select></label>
-        <label>Status<br><select id="haStatus"></select></label>
-        <label>Sender callsign<br><input id="haCallsign" maxlength="8" pattern="[A-Za-z0-9]{0,8}" placeholder="PGI402"></label>
-        <button type="submit">Apply filters</button>
-        <button type="button" id="haRefresh">Refresh</button>
-      </form>
-      <p id="haDescription" class="muted"></p>
-      <p id="haNotice" role="status" aria-live="polite"></p>
-      <div style="overflow-x:auto"><table style="width:100%;text-align:left;font-size:.9rem">
-        <thead><tr><th scope="col">Time UTC</th><th scope="col">Station</th><th scope="col">Dir.</th><th scope="col">Callsign</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Message</th><th scope="col">Detail</th><th scope="col">Pilot ID</th><th scope="col">Booking UTC</th><th scope="col">Ref.</th></tr></thead>
-        <tbody id="haRows"></tbody>
-      </table></div>
-      <div style="display:flex;gap:.75rem;align-items:center;margin-top:.75rem">
-        <button type="button" id="haPrev" disabled>Previous</button><span id="haPaging" aria-live="polite"></span><button type="button" id="haNext" disabled>Next</button>
-      </div>
-      <p class="muted">Relay accepted does not establish receipt in the aircraft. Unconfirmed transmissions must not be retried automatically.</p>
-    </details>
-    <div id="staffRoot"></div>
-  </section>
+  <section class="view" id="view-staff" hidden><div id="staffRoot"></div></section>
   <section class="view" id="view-liverylib" hidden><div id="liveryLibRoot"></div></section>
   <section class="view" id="view-creative" hidden><div id="creativeRoot"></div></section>
   <section class="view" id="view-commercial" hidden><div id="commercialRoot"></div></section>
@@ -373,7 +351,6 @@
 <script src="/static/cargo-guide.js?v=ill3-20261110"></script>
 <script src="/static/problem-reports.js?v=20261021"></script>
 <script src="/static/academy-desk.js?v=20261119files1"></script>
-<script src="/static/staff-hoppie.js?v=1"></script>
-<script src="/static/app.js?v=20261209discfuel"></script>
+<script src="/static/app.js?v=20261210hoppie"></script>
 </body>
 </html>

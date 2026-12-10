@@ -58,6 +58,7 @@ function show(view) {
   document.querySelectorAll("nav button[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === view));
   closeNavigation();
   document.querySelectorAll('#mainNav .nav-group').forEach(g => g.querySelector('.nav-disclosure').classList.toggle('nav-current', !!g.querySelector('[data-view="' + view + '"]')));
+  if (view !== "staff") closeStaffHoppie();
   document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== "view-" + view);
   if (view === "network" || view === "track") {   // the public pages, shown inside the site so the menu stays
     const f = document.getElementById(view + "Frame"); if (f && !f.src) f.src = "/" + view + "?embed=1";
