@@ -29,17 +29,18 @@ MANUAL_DAY_LIMIT = 250
 
 def migrate(con):
     """Extend the reliability journals in the caller's migration transaction."""
-    additions = {
-        "hoppie_inbox": {"station": "TEXT NOT NULL DEFAULT 'PACLD'", "classification": "TEXT"},
-        "hoppie_station": {"enabled": "INTEGER NOT NULL DEFAULT 1", "last_attempt": "REAL", "last_success": "REAL",
-                           "last_error": "TEXT", "changed_by": "TEXT", "changed_at": "REAL"},
-    }
-    for table, fields in additions.items():
-        have = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
-        for field, spec in fields.items():
-            if field not in have:
-                con.execute(f"ALTER TABLE {table} ADD COLUMN {field} {spec}")
-    con.executemany("INSERT OR IGNORE INTO hoppie_station(station,next_poll_at,enabled) VALUES (?,0,?)",
+    have = {r[1] for r in con.execute("PRAGMA table_info(hoppie_inbox)")}
+    if "station" not in have:
+        con.execute("ALTER TABLE hoppie_inbox ADD COLUMN station TEXT NOT NULL DEFAULT 'PACLD'")
+    if "classification" not in have:
+        con.execute("ALTER TABLE hoppie_inbox ADD COLUMN classification TEXT")
+    # The reliability build writes the gate with a positional two-column INSERT.
+    con.execute("""CREATE TABLE IF NOT EXISTS hoppie_station_policy (
+        station TEXT PRIMARY KEY, enabled INTEGER NOT NULL, last_attempt REAL, last_success REAL,
+        last_error TEXT, changed_by TEXT, changed_at REAL
+    )""")
+    con.executemany("INSERT OR IGNORE INTO hoppie_station(station,next_poll_at) VALUES (?,0)", [(station,) for station in STATIONS])
+    con.executemany("INSERT OR IGNORE INTO hoppie_station_policy(station,enabled) VALUES (?,?)",
                     [(station, int(station == "PACLD")) for station in STATIONS])
     con.execute("CREATE INDEX IF NOT EXISTS hoppie_inbox_station_status ON hoppie_inbox(station,status,id)")
     con.execute("""CREATE TABLE IF NOT EXISTS hoppie_outbound (
@@ -56,7 +57,7 @@ def migrate(con):
 
 
 def enabled(con, station):
-    row = con.execute("SELECT enabled FROM hoppie_station WHERE station=?", (station,)).fetchone()
+    row = con.execute("SELECT enabled FROM hoppie_station_policy WHERE station=?", (station,)).fetchone()
     return bool(row and row[0])
 
 
@@ -188,7 +189,8 @@ def audit_page(con, source="inbox", status="", callsign="", page=1, size=25, *, 
 
 def station_status(con, configured, staging):
     output = []
-    for row in con.execute("SELECT * FROM hoppie_station ORDER BY station"):
+    for row in con.execute("""SELECT p.*,g.next_poll_at FROM hoppie_station_policy p
+                             JOIN hoppie_station g ON g.station=p.station ORDER BY p.station"""):
         if row["station"] not in STATIONS:
             continue
         station = row["station"]
@@ -369,7 +371,7 @@ def register(app, db, data, booking_index):
         if body["enabled"] and (site_mode.staging() or not hoppie.logon(data)):
             raise Rejected("Hoppie must be configured on a live site before enabling polling.", 409)
         with closing(db()) as con, con:
-            con.execute("UPDATE hoppie_station SET enabled=?,changed_by=?,changed_at=? WHERE station=?",
+            con.execute("UPDATE hoppie_station_policy SET enabled=?,changed_by=?,changed_at=? WHERE station=?",
                         (int(body["enabled"]), auth.current_id(), time.time(), station))
         return jsonify(ok=True)
 

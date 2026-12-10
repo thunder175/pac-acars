@@ -32,7 +32,8 @@ def fixture(app):
         finish_outbound(con, documented, None)
         start_outbound(con, uuid4().hex, "PACLD", "PGI730", "loadsheet", "LOADSHEET FINAL 1920Z\nEDNO 1", "FAKELOGON")
         con.execute("UPDATE hoppie_outbound SET updated_at=? WHERE status='unconfirmed'", (now - 120,))
-        con.execute("UPDATE hoppie_station SET last_attempt=?,last_success=?,next_poll_at=? WHERE station='PACLD'", (now - 29, now - 27, now + 16))
+        con.execute("UPDATE hoppie_station_policy SET last_attempt=?,last_success=? WHERE station='PACLD'", (now - 29, now - 27))
+        con.execute("UPDATE hoppie_station SET next_poll_at=? WHERE station='PACLD'", (now + 16,))
 
 
 def exercise(app, url, sent, poll_count):

@@ -2937,7 +2937,7 @@ def _hoppie_prune(con, now):
     con.execute("""UPDATE hoppie_inbox SET status='review',detail='Interrupted processing; delivery unknown',updated_at=?
                    WHERE status='processing' AND updated_at<?""", (now, now - HOPPIE_INTERRUPTED_AGE))
     con.execute("""UPDATE hoppie_inbox SET status='ignored',detail='Stale request; pilot should request again',updated_at=?
-                   WHERE status='pending' AND received_at<? AND station IN (SELECT station FROM hoppie_station WHERE enabled=1)""",
+                   WHERE status='pending' AND received_at<? AND station IN (SELECT station FROM hoppie_station_policy WHERE enabled=1)""",
                 (now, now - HOPPIE_REQUEST_AGE))
     con.execute("DELETE FROM hoppie_inbox WHERE status IN ('done','ignored') AND updated_at<?", (now - HOPPIE_TERMINAL_AGE,))
     for station in staff_hoppie.STATIONS:
@@ -3022,18 +3022,20 @@ def _hoppie_poll_cycle(code, station=hoppie.STATION):
         with closing(db()) as con, con:
             con.execute("BEGIN IMMEDIATE")
             now = time.time()
-            gate = con.execute("SELECT next_poll_at,enabled FROM hoppie_station WHERE station=?", (station,)).fetchone()
+            gate = con.execute("""SELECT g.next_poll_at,p.enabled FROM hoppie_station g JOIN hoppie_station_policy p
+                                  ON p.station=g.station WHERE g.station=?""", (station,)).fetchone()
             if (not gate["enabled"] or now < gate["next_poll_at"]
                     or con.execute("SELECT 1 FROM hoppie_inbox WHERE station=? AND status='pending'", (station,)).fetchone()):
                 return
             if staff_hoppie.review_count(con, station, "inbox") >= HOPPIE_REVIEW_LIMIT:
                 return
-            if con.execute("SELECT 1 FROM hoppie_station WHERE last_attempt>?", (now - 3,)).fetchone():
+            if con.execute("SELECT 1 FROM hoppie_station_policy WHERE last_attempt>?", (now - 3,)).fetchone():
                 return
             if hoppie.logon(DATA) != code:
                 return
             bindings = _hoppie_booking_index(con)
-            con.execute("UPDATE hoppie_station SET next_poll_at=?,last_attempt=? WHERE station=?", (now + 45, now, station))
+            con.execute("UPDATE hoppie_station SET next_poll_at=? WHERE station=?", (now + 45, station))
+            con.execute("UPDATE hoppie_station_policy SET last_attempt=? WHERE station=?", (now, station))
         problem = None
         try:
             messages = hoppie.poll(code, station=station)
@@ -3046,7 +3048,7 @@ def _hoppie_poll_cycle(code, station=hoppie.STATION):
                 problem = "Retrieved batch could not be journaled"
                 print("hoppie poll:", problem)
         with closing(db()) as con, con:
-            con.execute("""UPDATE hoppie_station SET last_error=?,last_success=COALESCE(?,last_success) WHERE station=?""",
+            con.execute("""UPDATE hoppie_station_policy SET last_error=?,last_success=COALESCE(?,last_success) WHERE station=?""",
                         (staff_hoppie.redacted(problem, code), time.time() if not problem else None, station))
         _hoppie_drain(code, station)
 

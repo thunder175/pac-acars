@@ -245,6 +245,7 @@ class CenterTests(unittest.TestCase):
             A._hoppie_poll_cycle("FIXTURECODE", "PACOPS")
         self.poll.assert_called_once_with("FIXTURECODE", station="PACOPS")
         self.assertEqual(len(self.read(station="PACOPS")["rows"]), 2)
+
         status = {s["station"]: s for s in self.client.get("/api/staff/hoppie/stations").json["stations"]}
         self.assertIsNotNone(status["PACOPS"]["last_attempt"])
         self.assertIsNone(status["PACLD"]["last_attempt"])
@@ -252,6 +253,13 @@ class CenterTests(unittest.TestCase):
         self.assertFalse(status["PACOPS"]["last_success"])
         self.assertEqual(self.post("stations/PACOPS", {"enabled": False}).status_code, 200)
         self.assertEqual(len(self.read(station="PACOPS")["rows"]), 2)
+
+    def test_reliability_poller_can_write_its_original_gate_after_migration(self):
+        self.update("INSERT OR REPLACE INTO hoppie_station VALUES ('PACLD', 1234)")
+        status = {row["station"]: row for row in self.client.get("/api/staff/hoppie/stations").json["stations"]}
+        self.assertEqual(status["PACLD"]["next_poll_at"], 1234)
+        self.assertTrue(status["PACLD"]["enabled"])
+        self.assertFalse(status["PACOPS"]["enabled"])
 
     def test_review_releases_backpressure_without_relay_and_retains_until_age_limit(self):
         A = self.A
