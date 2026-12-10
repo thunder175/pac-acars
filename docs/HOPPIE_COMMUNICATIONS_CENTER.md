@@ -1,46 +1,63 @@
-# Staff Hoppie Communications Center (read-only increment)
+# Hoppie Communications Center
 
-Base: reliability branch at dda0140 (upstream draft PR #158).
+Open **Management → Staff → Operations → Hoppie Communications Center** as full Staff. Incoming, Outgoing, PACOPS acknowledgments, Flight printer and Stations share PAC's Staff navigation. The 12-second auto-refresh is off by default and reads saved records only while this panel is visible in an active browser tab.
 
-Open Management → Staff → Hoppie Communications Center — Audit. Expand the
-panel to read saved records. Refresh does not contact Hoppie. Full staff only;
-scoped management roles are not granted access. The API is GET
-/api/staff/hoppie/audit, with source (inbox, ops, printer), status, callsign
-(inbox only), page (1–10000), size (1–100, default 50).
+## Independent review
 
-## What the data means
+Reviewed the six Communications Center commits through `95a416c` against validated reliability head `dda0140`, with upstream `main` at `6e9ee65`. The five focused baseline regression files passed. PR #158 was open and unmerged during development. This feature stays stacked on its reliability branch, with no intervening upstream conflict in the reviewed base.
 
-- PACLD inbox: retained inbound request receipts and processing outcomes.
-  Unsupported or sensitive text was discarded by the reliability patch and
-  cannot be reconstructed. Processed does not mean delivered to the CDU.
-- PACOPS outcomes: durable OFF/IN acknowledgment result and original booking
-  key, including after filing. Existing schema lacks callsign/full message.
-  Displayed time is the last recorded update.
-- Active flight printer: current booking uplinks from PACLD/PACOPS. These are
-  not a permanent archive; the booking may be cleared or its printer trimmed.
-  Legacy result strings not recognized as sent/unconfirmed are shown as other.
-- Relay accepted means Hoppie accepted the submission, not aircraft receipt.
-  Unknown results are not retried. Retention remains that of the base branch.
-- Offset pages are snapshots of a changing journal; refresh to see new entries.
-  Empty fields mean unavailable, not evidence that no message was sent.
+| Severity | Initial deficiency and operational impact | Correction and evidence |
+| --- | --- | --- |
+| High | The read-only prototype had no durable Staff transmission path, sender allowlist, acknowledgment states for manual TELEX or duplicate protection. A direct browser relay implementation would have exposed credentials or allowed spoofed senders. | `staff_hoppie.send_manual()` uses the server relay and an allowlist, commits intent with actor and request ID before I/O, and keeps accepted, failed and uncertain outcomes. Auth tests check all endpoints. Concurrent requests and simulated interruption verify a single relay attempt. |
+| High | The base poller was PACLD-only. General TELEX bodies were discarded and PACOPS had no inbound owner or health record. Simply starting another poller would risk duplicated destructive retrieval. | `hoppie.station_lock()` keeps the original PACLD lock and adds distinct station locks. `app._hoppie_poll_cycle()` uses persistent per-station pacing plus cross-station spacing. PACOPS stays disabled until authorized Staff enables it. Isolated tests cover lock exclusion, independent stations, partial recovery and stage blocking. |
+| High | The audit lacked a resolution workflow. Uncertain records could leave a station suspended with no Staff path to reconcile it. | Review records keep the original status and record actor, date and note. An unresolved count gates POLL, and resolving an entry releases that gate without transmitting anything. Tests exercise retained outcomes and the gate. |
+| Medium | The pilot-facing printer is tied to an active booking and the original audit did not offer durable PACLD content or callsign. An OOOI relay outcome retained after filing had limited context. | New PACLD, PACOPS and manual attempts share `hoppie_outbound`. OPS reads the corresponding outbound entry when available and continues to show legacy rows with unavailable fields. The printer remains a separate view. Existing filing and automatic service regressions and the manual history tests cover the handoffs. |
+| Medium | The standalone details panel sat above the Staff navigation and only filtered by inbound callsign. It lacked refresh lifecycle checks, station controls and actual browser verification. | The bundled Staff panel offers local filters, pagination, refresh, composition and review. It clears rendered messages on leave or session expiry. Chromium covers desktop, dark mobile, safe rendering, replies, outcomes, pagination, review, auto-refresh and session expiry. |
+| Medium | The prototype depended on a source-extracted Flask gate test. That could pass even if the application or scoped roles exposed the data. | Integration tests use the real site auth and SQLite migrations. Ordinary pilots and the Director of Operations receive 403, visitors receive 401, and full Staff web sessions may use the panel. ACARS keys do not grant access. Write requests use a signed session-bound CSRF header, JSON, bounded bodies and parameterized queries. Responses use private, no-store caching. |
 
-No migration, credentials, new Hoppie requests, station names, or routing
-changes are introduced in this increment.
+## Stations and message handling
 
-## Offline validation
+- **PACLD** starts with polling enabled to preserve automatic loadsheets. **PACOPS** starts with polling and Staff TELEX disabled. Existing automatic PACOPS acknowledgments keep their pilot auto-send behavior. Full Staff can enable or disable polling and Staff TELEX per station. Disable leaves saved records and pending requests in place. An old pending request is evaluated against the existing five-minute age limit when polling resumes. A request already handed to the relay cannot be recalled.
+- Only these two company stations are allowlisted. PACDSP and PACMX require separate implementation and operator approval. Staff must confirm the authorized station and network before enabling PACOPS. Staging blocks actual polls and transmissions even when a credential is present.
+- The existing HTTPS transport retains the 15-second timeout and randomized 45–75-second polling interval. Each station has a separate owner within the shared PAC data directory, a persisted 45-second minimum interval and a three-second cross-station poll floor. PACOPS starts with a 20-second stagger. Multiple independent data directories still require operational coordination. Status distinguishes configured, enabled, observed success, failed poll and unknown. [Hoppie technical reference](https://www.hoppie.nl/acars/system/tech.html)
+- Supported PACLD loadsheet commands still go through PR #158's automatic dispatch-release validation. Other well-formed TELEX is stored for Staff review up to 2,000 characters. Control characters are removed or normalized, and credential-like input is discarded. Non-TELEX packets are classified without retaining their bodies. Partial polls retain complete frames and a diagnostic row. A batch keeps at most 256 general TELEX. A limit event creates a diagnostic. Incoming content never modifies a booking, opens a PIREP, moves cargo or authorizes a paid operation.
+- For Staff TELEX, select an enabled station, enter an alphanumeric 1–8-character callsign and enter 1–1,000 ASCII characters or line breaks. Braces are excluded to keep TELEX framing unambiguous. Review the exact destination and text before confirming. Replies prefill the station and callsign from a stored incoming TELEX. The relationship lives in PAC's journal.
 
-Run python tests/test_staff_hoppie_audit.py and the existing reliability suite.
-Review the staff view in a local browser against seeded isolated data; verify
-member/scoped-role denial, correct filtering, text-only message display and
-clearing on navigation. Do not use production Hoppie credentials or live poll.
+## Outcomes, audit and retention
 
-## Follow-on: two-way station control
+**Relay accepted** confirms submission to Hoppie. It provides no evidence of cockpit receipt. A confirmed rejection remains **Transmission failed**. A timeout, unexpected response or interruption stays **Delivery unconfirmed**. Repeating a confirmed request ID retrieves the same saved attempt while it is retained. Uncertain attempts are never sent automatically again. Each station allows one in-flight Staff TELEX, with a three-second minimum between Staff attempts, six manual attempts per Staff member per minute, and 250 per station across 24 hours.
 
-Implement only after validating this increment and the reliability baseline.
-The present PACLD watcher discards unsupported message bodies and does not
-poll PACOPS. A real communications center requires explicit station routing,
-bounded/redacted retention of staff-addressed TELEX, durable manual outbound
-records with staff actor, idempotency and no blind retry, safe station
-allowlisting and ownership/pacing, and operator review actions. Do not add
-another poller that competes for an existing mailbox. Confirm station
-authorization and retain the automatic loadsheet path independently.
+Incoming history distinguishes automatic requests, general TELEX, unsupported packets and malformed frames. Outgoing covers new durable attempts. PACOPS acknowledgments and active printer views keep their original functions. Older saved records can lack full text, callsign or attempt time. A genuinely empty retained TELEX still displays as empty. A callsign match provides a local association only.
+
+- Ordinary processed and ignored inbound rows are retained seven days with at most 2,000 per station. General and other unresolved inbound review cases stay until reviewed. At 256 unresolved inbound cases, that station pauses new polling while saved processing and Staff review remain available. One bounded batch can exceed the threshold.
+- Reviewed inbound records are retained for up to 30 days. For reviewed history older than one day, at most 3,000 rows per station are retained. Reviewed outcomes, the staff actor and notes remain visible through that window.
+- Known outbound outcomes and reviewed uncertain attempts are retained for up to 30 days. The latest 5,000 known automatic outcomes per station are retained. Unreviewed uncertain attempts remain available. At 256 unresolved outbound attempts, that station stops new relay submissions until Staff reviews records. The local printer still functions. Manual idempotency applies within the journal retention window.
+- Hoppie POLL is destructive. A timeout, interruption or disk failure before the SQLite commit can lose retrieved items. Partial framing has the limits documented in the dependency. PEEK is not used. Neither a local review nor an administrative toggle replays pending remote transmissions. [Reliability limits](hoppie-station-reliability.md)
+
+## Deployment and rollback
+
+The transactional SQLite migration extends `hoppie_inbox` with station and classification, extends `hoppie_station` with persisted policy and health, and adds `hoppie_outbound` and `hoppie_review` with query indexes. Older inbox rows default to PACLD. Existing bookmarks to Staff, bookings, PIREPs and printer records remain usable. No dependency or deployment-service changes are required. Station controls persist in the shared logbook, including backups and restores. Limits are storage and transport safeguards, and the operator-facing policy is the station enablement control.
+
+Before deploy, verify the normal logbook/settings backup and stop competing Hoppie station processes. Use the normal versioned PAC deploy. Verify `/up`, Staff auth, both station defaults and the existing PACLD printer and automatic route. Enable PACOPS only after authorization. A rollback preserves the additive schema and history. Older versions do not know the Communications Center controls, and older journal versions may lack receipt status or retained body. Leave the new stations inactive on an older release, and reconcile uncertain attempts before retesting. Follow the site's backup and restore procedures if data recovery is needed. [Deployment guide](../deploy/DEPLOY.md)
+
+## OpenCMU 0.9.1
+
+The Pagani preset sends `REQ LS` to PACLD and reads PAC's structured 24-column loadsheet. The same OpenCMU release accepts standard company TELEX, and PACOPS, PACDSP or PACMX can be set in its airline profile without airline-specific code changes. A configured address establishes neither network permission nor a live station. [Hoppie ICD](https://github.com/thunder175/OpenCMU/blob/8cc54e3/docs/HOPPIE_ICD.md) · [Airline profile](https://github.com/thunder175/OpenCMU/blob/8cc54e3/docs/AIRLINE_PROFILE.md)
+
+A future `progress` receiver needs explicit sender and route correlation, treatment of midnight and repeated cumulative reports, provenance and separate operator authorization. Hoppie TELEX replies use a local association only. This branch stores unsupported packet metadata, and performs no inbound progress processing. [OOOI reference](https://github.com/thunder175/OpenCMU/blob/8cc54e3/docs/OOOI.md)
+
+## Controlled live acceptance for Joseph and OpenCMU operators
+
+Perform these steps only with approval from the station owner, on the authorized network and callsigns. Keep production traffic out of the test and use a known test booking.
+
+1. Check that the operator can open the Staff panel and an ordinary pilot has no access. Verify PACLD is enabled and PACOPS stays disabled until the operator enables it.
+2. Request a PACLD loadsheet from OpenCMU using `REQ LS`. Verify the route, callsign, edition and structured weights at the cockpit and in the saved journal.
+3. Enable the authorized PACOPS station. Compose a distinctive test TELEX, verify the preview and confirm it once. Verify actual cockpit receipt separately from the relay outcome.
+4. Send a distinct general TELEX from the cockpit to PACOPS. Check sender, receiver, content, UTC time and any matching booking. Reply from PACOPS and verify both cockpit receipt and the local reply reference.
+5. Inspect incoming, outgoing and review history. Mark the test message reviewed and confirm that reviewing sends no new message. Verify that a routine browser refresh brings in local changes without initiating a station poll.
+6. Compare station health against actual poll attempts. Verify that disabling PACOPS leaves PACLD operational and keeps saved records.
+7. Fly the authorized test leg with normal PAC ACARS tracking and auto-send. Verify OFF/IN acknowledgment and local printer behavior, complete filing, and confirm the outcomes remain in the journal and normal pilot workflows continue.
+
+## Automated verification
+
+Run `python tests/test_staff_hoppie_audit.py`, `python tests/test_hoppie_reliability.py` and `python tools/run_tests.py`. The Chromium integration is `tests/test_staff_hoppie_browser.py`. Set `PAC_HOPPIE_SCREENSHOTS` to capture desktop and dark mobile evidence. During development, Chromium caught an intermittent review failure when overlapping GETs created conflicting CSRF tokens. Signed tokens now share the same login scope without rewriting it on refresh. All Hoppie network calls in these tests use mocked transports. Check the draft PR for the complete regression counts and CI links. The branch does not establish live station authorization, actual cockpit delivery or production acceptance.
