@@ -3053,6 +3053,28 @@ def dispatch_hoppie_auto():
     return jsonify({"ok": True, "on": prefs["hoppie_auto"]})
 
 
+@app.get("/api/staff/hoppie/audit")
+def staff_hoppie_audit():
+    """Full staff only; no station traffic or mutations."""
+    import auth
+    import staff_hoppie
+    if not auth.is_staff():
+        return jsonify({"error": "That's for staff only."}), 403
+    try:
+        source = request.args.get("source", "inbox")
+        status = request.args.get("status", "")
+        callsign = request.args.get("callsign", "").strip().upper()
+        page = int(request.args.get("page", "1"))
+        size = int(request.args.get("size", "50"))
+        with closing(db()) as con:
+            result = staff_hoppie.audit_page(con, source, status, callsign, page, size)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/api/staff/hoppie")
 def staff_hoppie_status():
     import hoppie
