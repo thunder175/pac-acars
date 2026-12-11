@@ -1,8 +1,11 @@
 """Who can see and do what: visitors, ordinary pilots and staff."""
+from datetime import datetime
 import io
+import os
 import re
 import sys
 from pathlib import Path
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 DATA = Path(__file__).resolve().parent.parent / "data"
 for _f in ("logbook.db", "settings.json", "secret_key", "site.json", "profile.json"):
@@ -10,6 +13,7 @@ for _f in ("logbook.db", "settings.json", "secret_key", "site.json", "profile.js
 for _p in (DATA / "profiles").glob("*") if (DATA / "profiles").exists() else []:
     _p.unlink()
 
+os.environ["PAC_SPEEDUP"] = "1"
 import app as A  # noqa: E402
 import auth  # noqa: E402
 import company  # noqa: E402
@@ -202,15 +206,24 @@ with A.db() as con:
     company.assign(con, "PAC0003", "creative", "PAC0001")
 scoped = A.app.test_client()
 check("scoped pilot signs in", scoped.post("/api/auth/login", json={"pilot_id": "PAC0003", "password": "Scoped-Pass-123"}).status_code == 200)
-for path in ("/api/va/home", "/api/va/board"):
-    speedup.invalidate()
-    public = guest.get(path)
-    for audience, browser in (("pilot", pilot), ("Staff", founder), ("scoped role", scoped)):
-        shared = browser.get(path)
+
+
+class BoardClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 11, 12, 15, tzinfo=tz)
+
+
+with patch("datetime.datetime", BoardClock):
+    for path in ("/api/va/home", "/api/va/board"):
         speedup.invalidate()
-        fresh = browser.get(path)
-        check(f"{path} has the same public and {audience} body", public.status_code == 200 and public.json == fresh.json)
-        check(f"{path} shares snapshots with {audience}", shared.headers.get("X-PAC-Cache") == "hit" and shared.json == fresh.json)
+        public = guest.get(path)
+        for audience, browser in (("pilot", pilot), ("Staff", founder), ("scoped role", scoped)):
+            shared = browser.get(path)
+            speedup.invalidate()
+            fresh = browser.get(path)
+            check(f"{path} has the same public and {audience} body", public.status_code == 200 and public.json == fresh.json)
+            check(f"{path} shares snapshots with {audience}", shared.headers.get("X-PAC-Cache") == "hit" and shared.json == fresh.json)
 
 for pid, browser in (("PAC0001", founder), ("PAC0002", pilot), ("PAC0003", scoped)):
     b = browser.get("/api/bootstrap")

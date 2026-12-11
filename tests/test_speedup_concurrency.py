@@ -18,6 +18,9 @@ import speedup
 
 class CacheTests(unittest.TestCase):
     def setUp(self):
+        enabled = patch.dict(os.environ, {"PAC_SPEEDUP": "1"})
+        enabled.start()
+        self.addCleanup(enabled.stop)
         speedup.invalidate()
         self.addCleanup(speedup.invalidate)
         temp = TemporaryDirectory()
@@ -141,7 +144,14 @@ class CacheTests(unittest.TestCase):
 
     def test_build_coalesces_and_other_keys_proceed(self):
         entered, joined, release = (threading.Event() for _ in range(3))
-        self.build_home = lambda: (entered.set(), release.wait(3), 42)[2]
+
+        def slow_home():
+            entered.set()
+            if not release.wait(3):
+                raise TimeoutError
+            return 42
+
+        self.build_home = slow_home
         with ThreadPoolExecutor() as pool:
             owner = pool.submit(self.client().get, "/api/va/home")
             try:
