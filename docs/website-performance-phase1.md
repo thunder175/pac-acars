@@ -144,3 +144,5 @@ The validation archive includes the Phase 0-derived Waitress harness, the fixed-
 ### Regression verification
 
 All 152 test files passed on the final `45e1811` integration, including seven Chromium suites. Coverage includes public response equivalence, pilot and bearer isolation, Staff and scoped roles, suspension and revocation, failed and in-flight invalidation, worker publication, database replacement, cache bounds and rollback, fleet reconciliation, maintenance, booking concurrency, PIREP filing, and ACARS.
+
+The initial fork Chromium run surfaced a Hoppie fixture timing issue. Upstream's seeded outbound history could fall inside the three-second station send window when the first test submission arrived. An isolated control on upstream returned HTTP 429 with the fresh fixture and accepted the request after the fixture aged. The browser test now reuses its existing fixture-aging helper before the initial send. The production pacing rule stays in effect.
