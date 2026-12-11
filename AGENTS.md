@@ -39,21 +39,44 @@ There are two repositories (GitHub owner `joemcf09`):
   Resend key, the Bridge admin key or any API key. Never echo the server root password.
 - Stage **explicit file paths only** (`git add path/to/file`). **Never stage `config.json` or `flight_state.pkl`.**
 - Never delete or overwrite data without asking.
-- Branch from `main` for every change. Never commit straight to `main`.
+- Branch from the current `upstream/main` for independently reviewable changes. Never commit directly to either `main`.
 
 ## 3. Workflow for a change (pac-acars)
 
+### Upstream-first repository management
+
+`upstream` is `joemcf09/pac-acars`, the canonical PAC repository. `origin` is `thunder175/pac-acars`.
+Treat fork `main` as an exact mirror of `upstream/main` at the commit level. This fork follows the upstream PAC
+baseline. An independent CPX application baseline is outside the current plan.
+
+- Fetch both remotes before synchronization. Inspect `git log --left-right --oneline origin/main...upstream/main`
+  and verify the remote commit IDs afterward. Routine synchronization is a fast-forward of fork `main` to the fetched
+  upstream tip. Pending development stays on feature, fix, or documentation branches.
+- If fork `main` has unique commits, record both tips and create a backup branch on the fork at its current tip.
+  Verify the remote backup before attempting reconciliation. Get explicit approval before any destructive operation
+  or force-push. If the user approves a non-fast-forward mirror update, use an explicit lease on `refs/heads/main`
+  for the reviewed fork SHA and verify both tips are still current before pushing.
+- Preserve existing feature and security branches, open upstream PRs, prepared local commits and worktrees, and
+  validation artifacts. Closing a superseded fork PR preserves its source branch.
+- Use a dedicated `integration/<topic>` branch for combinations of pending changes. Use separate review branches for
+  upstream submissions so each PR contains its intended change and approved dependencies.
+- Synchronize the fork again after a dependency merges upstream. Reconcile its dependent feature against the actual
+  merged upstream tip, check for duplicate changes, and rerun relevant validation and CI. Preserve the accepted
+  dependency when verifying rollback of the dependent feature.
+
+### Develop and validate
+
 ```bash
-git checkout main && git pull
-git checkout -b short-descriptive-branch
+git fetch upstream main
+git switch -c feature/short-descriptive-name upstream/main
 # ... edit ...
-python tools/run_tests.py --no-ui        # full suite: ~124 test files, must say "All green"
+python tools/run_tests.py --no-ui
 git add <explicit paths>
 git commit -m "Short summary" -m "Details"
-git push -u origin short-descriptive-branch
-gh api repos/joemcf09/pac-acars/pulls -f head=short-descriptive-branch -f base=main -f title="..." -F body=@pr.md
+git push -u origin feature/short-descriptive-name
 ```
 
+- For an authorized upstream submission, target `joemcf09/pac-acars:main` from the fork topic branch.
 - **CI** (`.github/workflows/tests.yml`) runs two checks on every PR: **All tests** and **ACARS app (real browser)**.
   Wait for both to pass before telling Joe the PR is ready. If the browser check sits on the Chromium install step for
   more than about 10 minutes, the GitHub runner is stuck. Cancel it and rerun the failed job (`gh run cancel <id>`,
