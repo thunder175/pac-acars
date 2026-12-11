@@ -50,6 +50,12 @@ def exercise(app, url, sent, poll_count):
         if images:
             page.screenshot(path=str(Path(images) / name), full_page=True, animations="disabled")
 
+    def age_manual_sends(station):
+        # Move fixture rows past the three-second send window without changing Flask's cookie clock.
+        with closing(app.db()) as con, con:
+            con.execute("""UPDATE hoppie_outbound SET created_at=MIN(created_at,?)
+                           WHERE station=? AND actor IS NOT NULL""", (time.time() - 4, station))
+
     def sign_in(browser, viewport, dark=False, pilot_id="PAC0001", view="staff"):
         ctx = browser.new_context(base_url=url, viewport=viewport, color_scheme="dark" if dark else "light")
         ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
@@ -135,9 +141,9 @@ def exercise(app, url, sent, poll_count):
         expect(page.get_by_label("Message", exact=True)).to_have_value("")
         page.get_by_label("Message", exact=True).fill("COPY. RAMP LEAD IS ON THE WAY.")
         page.get_by_role("button", name="Review transmission").click()
-        with patch.object(app.time, "time", return_value=time.time() + 5):
-            page.get_by_role("button", name="Confirm & send").click()
-            expect(page.locator("#hccResult")).to_contain_text("Relay accepted")
+        age_manual_sends("PACOPS")
+        page.get_by_role("button", name="Confirm & send").click()
+        expect(page.locator("#hccResult")).to_contain_text("Relay accepted")
         page.get_by_role("button", name="Close", exact=True).click()
         assert sent == [("PACOPS", "PGI401", "CONTACT DISPATCH ON ARRIVAL."), ("PACOPS", "PGI402", "COPY. RAMP LEAD IS ON THE WAY.")]
         with page.expect_request(lambda r: "/api/staff/hoppie/audit?" in r.url, timeout=15000):
@@ -185,9 +191,9 @@ def exercise(app, url, sent, poll_count):
         desk.get_by_label("Message", exact=True).fill("RAMP CONTACT CONFIRMED.")
         desk.get_by_role("button", name="Review transmission").click()
         screenshot(desk, "dispatcher-reply.png")
-        with patch.object(app.time, "time", return_value=time.time() + 10):
-            desk.get_by_role("button", name="Confirm & send").click()
-            expect(desk.locator("#hccResult")).to_contain_text("Relay accepted")
+        age_manual_sends("PACOPS")
+        desk.get_by_role("button", name="Confirm & send").click()
+        expect(desk.locator("#hccResult")).to_contain_text("Relay accepted")
         desk.get_by_role("button", name="Close", exact=True).click()
 
         dispatch_mobile, small = sign_in(browser, {"width": 390, "height": 844}, dark=True, pilot_id="PAC0002", view="dashboard")

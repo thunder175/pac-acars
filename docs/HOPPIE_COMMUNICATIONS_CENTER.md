@@ -20,7 +20,7 @@ Removing Dispatcher takes effect on the next protected request, including one se
 
 ## Independent review
 
-Reviewed the six Communications Center commits through `95a416c` against validated reliability head `dda0140`, with upstream `main` at `6e9ee65`. The five focused baseline regression files passed. PR #158 was open and unmerged during development. This feature stays stacked on its reliability branch, with no intervening upstream conflict in the reviewed base.
+The initial review covered the Communications Center commits through `95a416c`, with the reliability changes still under review. The upstream comparison now starts at `a717194`, the squash merge of [PR #158](https://github.com/joemcf09/pac-acars/pull/158), which has the same source tree as the accepted reliability head `4172219`. The [fork draft](https://github.com/thunder175/pac-acars/pull/1) records the original stacked development.
 
 | Severity | Initial deficiency and operational impact | Correction and evidence |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Reviewed the six Communications Center commits through `95a416c` against validat
 
 ## Stations and message handling
 
-- **PACLD** starts with polling enabled to preserve automatic loadsheets. **PACOPS** starts with polling and Staff TELEX disabled. Existing automatic PACOPS acknowledgments keep their pilot auto-send behavior. Full Staff can enable or disable polling and Staff TELEX per station. Disable leaves saved records and pending requests in place. An old pending request is evaluated against the existing five-minute age limit when polling resumes. A request already handed to the relay cannot be recalled.
+- **PACLD** starts enabled for polling and Communications Center TELEX when a Hoppie logon is configured and the site is outside staging. **PACOPS** starts disabled for both. Full Staff can enable or disable these functions per station. Existing pilot-initiated or startup loadsheets and automatic PACOPS acknowledgments have their own controls. Disabling a station leaves saved records and pending requests in place. An old pending request is evaluated against the existing five-minute age limit when polling resumes. A request already handed to the relay cannot be recalled.
 - Only these two company stations are allowlisted. PACDSP and PACMX require separate implementation and operator approval. Staff must confirm the authorized station and network before enabling PACOPS. Staging blocks actual polls and transmissions even when a credential is present.
 - The existing HTTPS transport retains the 15-second timeout and randomized 45–75-second polling interval. Each station has a separate owner within the shared PAC data directory, a persisted 45-second minimum interval and a three-second cross-station poll floor. PACOPS starts with a 20-second stagger. Multiple independent data directories still require operational coordination. Status distinguishes configured, enabled, observed success, failed poll and unknown. [Hoppie technical reference](https://www.hoppie.nl/acars/system/tech.html)
 - Supported PACLD loadsheet commands still go through PR #158's automatic dispatch-release validation. Other well-formed TELEX is stored for Staff review up to 2,000 characters. Control characters are removed or normalized, and credential-like input is discarded. Non-TELEX packets are classified without retaining their bodies. Partial polls retain complete frames and a diagnostic row. A batch keeps at most 256 general TELEX. A limit event creates a diagnostic. Incoming content never modifies a booking, opens a PIREP, moves cargo or authorizes a paid operation.
@@ -58,7 +58,7 @@ The transactional SQLite migration extends `hoppie_inbox` with station and class
 
 Dispatcher itself requires no migration, configuration change or new dependency. Restoring a build without this role removes the scoped access. Existing assignment rows are inert on that build and take effect again if the role is restored with the same database. Revoke the assignment before rollback if access should stay removed after upgrading again.
 
-Before deploy, verify the normal logbook/settings backup and stop competing Hoppie station processes. Use the normal versioned PAC deploy. Verify `/up`, Staff auth, both station defaults and the existing PACLD printer and automatic route. Enable PACOPS only after authorization. A rollback preserves the additive schema and history. Older versions do not know the Communications Center controls, and older journal versions may lack receipt status or retained body. Leave the new stations inactive on an older release, and reconcile uncertain attempts before retesting. Follow the site's backup and restore procedures if data recovery is needed. [Deployment guide](../deploy/DEPLOY.md)
+Before deploy, verify the normal logbook/settings backup and stop competing Hoppie station processes. Use the normal versioned PAC deploy. Verify `/up`, Staff auth, both station defaults and the existing PACLD printer and automatic route. Enable PACOPS only after authorization. Rolling back the release leaves the additive SQLite schema in place. Back up the post-upgrade journal before rollback if its history must be retained. After rollback to PR #158, the old poller only polls PACLD and applies its standalone inbound retention rules without the Center's per-station and operator-review exemptions. The older release has no Center UI for reviewing outbound attempts or station policy. Reconcile uncertain attempts before retesting. Follow the site's backup and restore procedures if data recovery is needed. [Deployment guide](../deploy/DEPLOY.md)
 
 ## OpenCMU 0.9.1
 
@@ -80,4 +80,12 @@ Perform these steps only with approval from the station owner, on the authorized
 
 ## Automated verification
 
-Run `python tests/test_staff_hoppie_audit.py`, `python tests/test_hoppie_reliability.py` and `python tools/run_tests.py`. The Chromium integration is `tests/test_staff_hoppie_browser.py`. Set `PAC_HOPPIE_SCREENSHOTS` to capture desktop and dark mobile evidence. During development, Chromium caught an intermittent review failure when overlapping GETs created conflicting CSRF tokens. Signed tokens now share the same login scope without rewriting it on refresh. All Hoppie network calls in these tests use mocked transports. Check the draft PR for the complete regression counts and CI links. The branch does not establish live station authorization, actual cockpit delivery or production acceptance.
+Run `python tools/run_tests.py hoppie_reliability staff_hoppie_audit scoped_access staff_hoppie_browser` for focused checks and `python tools/run_tests.py` for the full suite. Set `PAC_HOPPIE_SCREENSHOTS` to capture desktop and dark mobile evidence. During development, Chromium caught an intermittent review failure when overlapping GETs created conflicting CSRF tokens. Signed tokens now share the same login scope without rewriting it on refresh. All Hoppie network calls in these tests use mocked transports. See the upstream pull request for regression counts and CI links. Live station authorization and actual cockpit delivery are verified separately using the checklist above.
+
+## Interface evidence
+
+Captured in Chromium with synthetic messages and bookings.
+
+- [Dispatcher incoming journal](hoppie-center-screenshots/dispatcher-incoming.png)
+- [Reply confirmation](hoppie-center-screenshots/dispatcher-reply.png)
+- [Read-only station health on mobile](hoppie-center-screenshots/dispatcher-stations-mobile.png)
