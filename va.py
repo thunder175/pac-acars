@@ -9,6 +9,7 @@ a hosted server later without a rewrite. Today it runs locally for one pilot.
 """
 from __future__ import annotations
 
+from contextlib import closing
 import datetime as dt
 import hashlib
 import json
@@ -2039,11 +2040,13 @@ def heal_booked(con, now=None):
     without releasing it) goes back to Available. Ten minutes' grace so a booking being made right now is never touched."""
     now = now or time.time()
     freed = []
-    for row in con.execute("SELECT reg FROM airframes WHERE status='Booked' AND COALESCE(updated,0) < ?", (now - 600,)).fetchall():
-        changed = con.execute("""UPDATE airframes SET status='Available',updated=? WHERE reg=? AND status='Booked'
-            AND COALESCE(updated,0) < ? AND NOT EXISTS (
-                SELECT 1 FROM bookings WHERE json_valid(data) AND json_extract(data,'$.airframe')=airframes.reg
-            )""", (now, row["reg"], now - 600))
+    unclaimed = """status='Booked' AND COALESCE(updated,0) < ? AND NOT EXISTS (
+        SELECT 1 FROM bookings WHERE json_valid(data) AND json_extract(data,'$.airframe')=airframes.reg
+    )"""
+    for row in con.execute(f"SELECT reg FROM airframes WHERE {unclaimed}", (now - 600,)).fetchall():
+        # Recheck after the read. A booking and its reservation can have changed.
+        changed = con.execute(f"UPDATE airframes SET status='Available',updated=? WHERE reg=? AND {unclaimed}",
+                              (now, row["reg"], now - 600))
         if changed.rowcount:
             freed.append(row["reg"])
     if freed:
@@ -2051,16 +2054,25 @@ def heal_booked(con, now=None):
     return freed
 
 
+def reconcile_airframe_display():
+    """Apply due work before an authoritative fleet display."""
+    enforce_overdue()
+    try:
+        with closing(C["db"]()) as con, con:
+            heal_booked(con)
+    except Exception as e:
+        print("heal_booked:", e)
+
+
 def airframes(con=None, reg=None):
-    if con is None:
-        enforce_overdue()
-        try:
-            with C["db"]() as hc:
-                heal_booked(hc)
-        except Exception as e:          # never let housekeeping break the fleet list
-            print("heal_booked:", e)
-    own = con is None
-    con = con or C["db"]()
+    if con is not None:
+        return _airframe_projection(con, reg)
+    reconcile_airframe_display()
+    with closing(C["db"]()) as con:
+        return _airframe_projection(con, reg)
+
+
+def _airframe_projection(con, reg):
     args = (reg,) if reg else ()
     tail_filter = " WHERE reg=?" if reg else ""
     rows = [dict(r) for r in con.execute(f"SELECT * FROM airframes{tail_filter} ORDER BY type, reg", args)]
@@ -2084,8 +2096,6 @@ def airframes(con=None, reg=None):
         r["aog"] = aog_open.get(r["reg"])
         if r.get("named_by"):
             r["named_by_name"] = namers.get(r["named_by"], r["named_by"])
-    if own:
-        con.close()
     for r in rows:
         r["check_due_in"] = round(A_CHECK_HOURS - (r["hours_since_check"] or 0), 1)
         r["heavy_due_in"] = round(__import__("heavy_check").HEAVY_CHECK_HOURS - (r.get("hours_since_heavy") or 0))
@@ -3267,9 +3277,11 @@ def va_home():
         recent = [dict(r) for r in con.execute(
             """SELECT p.flight_number, p.dep, p.arr, p.aircraft, p.landing_rate, p.filed_at, p.grade, r.name FROM pireps p
                LEFT JOIN pilots r ON r.id=p.pilot_id WHERE p.demo=0 AND p.review_status='Accepted' ORDER BY p.filed_at DESC LIMIT 6""")]
+        # Inventory size does not depend on maintenance or reservation status.
+        fleet_count = con.execute("SELECT COUNT(*) FROM airframes").fetchone()[0]
     stations = {r["origin"]["icao"] for r in C["ROUTES"].values()} | {r["destination"]["icao"] for r in C["ROUTES"].values()}
     return jsonify({"site": site(), "totals": {**tot, "hours": round(tot["hours"], 1), "pilots": pilots,
-                                                 "routes": len(C["ROUTES"]), "stations": len(stations), "airframes": len(airframes())},
+                                                 "routes": len(C["ROUTES"]), "stations": len(stations), "airframes": fleet_count},
                     "network_logos": network_logos(),
                     "recent": recent, "events": active_events(), "featured": featured_routes(), "founder": C["load_profile"](C["settings"]().get("pilot_id") or "PAC0001")})
 

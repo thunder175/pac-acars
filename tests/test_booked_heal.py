@@ -2,6 +2,7 @@
 Run from the PAC folder: python tests/test_booked_heal.py"""
 import json, os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
+from unittest.mock import patch
 ROOT = Path(__file__).resolve().parent.parent
 if len(sys.argv) == 1:
     with tempfile.TemporaryDirectory(prefix="pac-heal-") as temp:
@@ -14,7 +15,8 @@ failures = []
 def check(name, cond, detail=""):
     print(("  ok  " if cond else "  FAIL ") + name + ("" if cond else f" · {detail}"))
     if not cond: failures.append(name)
-A.app.test_client().post("/api/auth/setup", json={"password": "Heal-Test-1"})
+founder = A.app.test_client()
+founder.post("/api/auth/setup", json={"password": "Heal-Test-1"})
 old = time.time() - 3600
 with A.db() as con:
     regs = [r["reg"] for r in con.execute("SELECT reg FROM airframes ORDER BY reg LIMIT 3")]
@@ -25,5 +27,18 @@ st = {a["reg"]: a["status"] for a in va.airframes()}
 check("booked with no booking: released", st[regs[0]] == "Available", st[regs[0]])
 check("on an open booking: stays booked", st[regs[1]] == "Booked", st[regs[1]])
 check("just booked (under ten minutes): left alone", st[regs[2]] == "Booked", st[regs[2]])
+with A.db() as con:
+    con.execute("UPDATE airframes SET status='Booked', updated=? WHERE reg=?", (old, regs[0]))
+with patch.object(va, "_airframe_projection", side_effect=AssertionError("counts should not load fleet details")), \
+        patch.object(va, "reconcile_airframe_display", side_effect=AssertionError("counts are read-only")):
+    home = A.app.test_client().get("/api/va/home")
+check("home counts the same fleet without projecting aircraft details", home.status_code == 200 and home.json["totals"]["airframes"] == len(st))
+with A.db() as con:
+    status = con.execute("SELECT status FROM airframes WHERE reg=?", (regs[0],)).fetchone()[0]
+check("home count leaves the reservation alone", status == "Booked", status)
+check("signed-in pilot can load the fleet", founder.get("/api/airframes").status_code == 200)
+with A.db() as con:
+    status = con.execute("SELECT status FROM airframes WHERE reg=?", (regs[0],)).fetchone()[0]
+check("fleet status still reconciles orphans", status == "Available", status)
 print("\nBOOKED HEAL TEST " + ("PASSED" if not failures else f"FAILED: {failures}"))
 sys.exit(1 if failures else 0)

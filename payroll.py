@@ -95,9 +95,16 @@ def tick(con, add_tx, rank_of, now=None):
     paid = []
     for key, start, end in recent_periods(now):
         ws, we = _epoch(start), _epoch(end)
-        active = [r[0] for r in con.execute(
-            "SELECT DISTINCT pilot_id FROM pireps WHERE demo=0 AND review_status='Accepted' AND filed_at>=? AND filed_at<?",
-            (ws, we))]
+        # Find unpaid pilots in one indexed lookup per period. Keep the
+        # current-row check below for the candidates that will be paid.
+        active = [r[0] for r in con.execute("""
+            SELECT active.pilot_id FROM (
+                SELECT DISTINCT pilot_id FROM pireps
+                WHERE demo=0 AND review_status='Accepted' AND filed_at>=? AND filed_at<?
+            ) active
+            LEFT JOIN payroll_runs issued ON issued.pilot_id=active.pilot_id AND issued.period=?
+            WHERE issued.pilot_id IS NULL
+            """, (ws, we, key))]
         for pid in active:
             if not pid or con.execute("SELECT 1 FROM payroll_runs WHERE pilot_id=? AND period=?", (pid, key)).fetchone():
                 continue
