@@ -57,9 +57,12 @@ def stats(con, airports, days=30, now=None):
             "lanes": lanes, "stations": stations, "waiting": waiting, "goods": goods, "types": types}
 
 
-def cached(db, airports, ttl=300):
-    """Stats for the public page, worked out at most every five minutes."""
-    if _cache["data"] is None or time.time() - _cache["at"] > ttl:
-        with db() as con:
-            _cache.update(at=time.time(), data=stats(con, airports))
-    return _cache["data"]
+def cached(db, airports, ttl=300, revision=None):
+    """Stats for the public page, tied to the current logbook file."""
+    if (_cache["data"] is not None and _cache.get("revision") == revision
+            and time.time() - _cache["at"] <= ttl):
+        return _cache["data"]
+    with db() as con:
+        data = stats(con, airports)
+    _cache.update(at=time.time(), data=data, revision=revision)
+    return data

@@ -12,6 +12,8 @@ for _p in (DATA / "profiles").glob("*") if (DATA / "profiles").exists() else []:
 
 import app as A  # noqa: E402
 import auth  # noqa: E402
+import company  # noqa: E402
+import speedup  # noqa: E402
 
 failures = []
 
@@ -193,6 +195,40 @@ check("staff can feature screenshots", founder.post(f"/api/gallery/{founders_sho
 check("staff can change airline rules", founder.post("/api/settings", json={"require_type_ratings": False}).status_code == 200
       and A.settings()["require_type_ratings"] is False)
 check("staff can delete a PIREP", founder.delete(f"/api/logbook/{pirep}").status_code == 200)
+
+print("Cached pages")
+auth._set_password("PAC0003", "Scoped-Pass-123")
+with A.db() as con:
+    company.assign(con, "PAC0003", "creative", "PAC0001")
+scoped = A.app.test_client()
+check("scoped pilot signs in", scoped.post("/api/auth/login", json={"pilot_id": "PAC0003", "password": "Scoped-Pass-123"}).status_code == 200)
+for path in ("/api/va/home", "/api/va/board"):
+    speedup.invalidate()
+    public = guest.get(path)
+    for audience, browser in (("pilot", pilot), ("Staff", founder), ("scoped role", scoped)):
+        shared = browser.get(path)
+        speedup.invalidate()
+        fresh = browser.get(path)
+        check(f"{path} has the same public and {audience} body", public.status_code == 200 and public.json == fresh.json)
+        check(f"{path} shares snapshots with {audience}", shared.headers.get("X-PAC-Cache") == "hit" and shared.json == fresh.json)
+
+for pid, browser in (("PAC0001", founder), ("PAC0002", pilot), ("PAC0003", scoped)):
+    b = browser.get("/api/bootstrap")
+    check(f"{pid} receives their own bootstrap", b.json["profile"]["pilot_id"] == pid and b.cache_control.no_store)
+check("guest bootstrap remains public-only", guest.get("/api/bootstrap").json["guest"] is True)
+key = A.app.test_client().post("/api/auth/token", json={"pilot_id": "PAC0002", "password": "Member-Pass-123"}).json["token"]
+bearer = A.app.test_client().get("/api/bootstrap", headers={"Authorization": f"Bearer {key}"})
+check("bearer bootstrap uses its own authorization", bearer.json["profile"]["pilot_id"] == "PAC0002" and bearer.headers.get("X-PAC-Cache") is None)
+check("ordinary pilot still denied Staff overview", pilot.get("/api/staff/overview").status_code == 403)
+check("creative role still receives its authorized API", scoped.get("/api/staff/news").status_code == 200)
+with A.db() as con:
+    con.execute("DELETE FROM roles WHERE pilot_id='PAC0003' AND role='creative'")
+check("revoked role is no longer authorized for its API", scoped.get("/api/staff/news").status_code == 403)
+pilot.get("/api/bootstrap")
+with A.db() as con:
+    con.execute("UPDATE pilots SET status='Suspended' WHERE id='PAC0002'")
+check("a suspended pilot no longer receives a cached member bootstrap", pilot.get("/api/bootstrap").json["guest"] is True)
+check("suspension still denies private APIs", pilot.get("/api/logbook").status_code == 401)
 
 print("\n" + ("PERMISSIONS TEST PASSED" if not failures else f"{len(failures)} failed: {failures}"))
 sys.exit(1 if failures else 0)

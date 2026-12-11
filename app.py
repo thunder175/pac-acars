@@ -1988,6 +1988,8 @@ def save_settings():
         except (TypeError, ValueError, OverflowError):
             return jsonify({"error": "Use a finite, nonnegative charter reservation factor."}), 400
         b["charter_reservation_factor"] = factor
+    if not airline:
+        g.pac_cache_pilot = pid
     with db() as con:
         _, prefs = _pilot_prefs(pid, con)
         for k in PERSONAL_SETTINGS:
@@ -4320,6 +4322,7 @@ def check_ofp_watch(pid=None):
         return None
     void_signature(booking)
     update_booking(booking, pid)
+    speedup.invalidate(pid)
     sess["ofp_watch"] = None
     print(f"SimBrief plan {ofp.get('request_id')} attached to {booking['flight_number']} automatically.")
     return ofp
@@ -5819,7 +5822,11 @@ def network_page():
 
 @app.get("/api/public/network")
 def network_api():
-    d = dict(network_stats.cached(db, AIRPORTS))
+    try:
+        revision = database_identity(DB_PATH)
+    except FileNotFoundError:
+        revision = None
+    d = dict(network_stats.cached(db, AIRPORTS, revision=revision))
     d["fleet_names"] = {t["aircraft"]: (FLEET.get(t["aircraft"]) or {}).get("name", t["aircraft"]) for t in d["types"]}
     return jsonify(d)
 
@@ -6138,7 +6145,8 @@ auth.init({"db": db, "settings": settings, "load_json": load_json, "DATA": DATA}
 app.register_blueprint(auth.bp)
 app.before_request(auth.gatekeeper)
 import speedup  # noqa: E402  (short cache for start-up data, browser caching)
-speedup.init(app, bootstrap_stamp=bootstrap_cargo_stamp)
+speedup.init(app, bootstrap_stamp=bootstrap_cargo_stamp, principal=auth.current,
+             database=DB_PATH, mission_status=DATA / "mission-worker-status.json")
 
 import pilot_dashboard
 pilot_dashboard.register(app, globals())
