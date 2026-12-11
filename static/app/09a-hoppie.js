@@ -89,8 +89,8 @@ function staffHoppieCenter(host = $("#staffBody")) {
       <span class="tag ${s.enabled ? "green" : "amber"}">${s.enabled ? "Polling enabled" : "Polling disabled"}</span></div>
       <dl class="hcc-facts"><dt>Last poll</dt><dd>${hccUtc(s.last_attempt)}</dd><dt>Last successful poll</dt><dd>${hccUtc(s.last_success)}</dd>
       <dt>Relay status</dt><dd>${s.last_error ? "Latest poll failed" : s.last_success ? "Last poll succeeded" : "Unknown"}</dd>
-      <dt>Last error</dt><dd>${esc(s.last_error || "None recorded")}</dd><dt>Next eligible poll</dt><dd>${s.enabled && s.configured && !s.review_paused && s.next_poll_at ? hccUtc(s.next_poll_at) : "Unavailable"}</dd>
-      <dt>Pending inbox</dt><dd>${s.pending}</dd><dt>Awaiting review</dt><dd>${s.review}${s.review_paused ? " · Polling paused" : ""}</dd>
+      <dt>Last error</dt><dd>${esc(s.last_error || "None recorded")}</dd><dt>Next eligible poll</dt><dd>${s.enabled && s.configured && s.next_poll_at ? hccUtc(s.next_poll_at) : "Unavailable"}</dd>
+      <dt>Pending inbox</dt><dd>${s.pending}</dd><dt>Awaiting review</dt><dd>${s.review}${s.review_backlog ? " · High backlog" : ""}</dd>
       <dt>Outbound issues</dt><dd>${s.outbound_issues} · ${s.outbound_unresolved} unresolved</dd></dl>
       ${canConfigure ? `<button class="btn small ghost" type="button" data-hcc-station="${esc(s.station)}" ${s.enabled || s.configured ? "" : "disabled"}>${s.enabled ? "Disable polling and Staff TELEX" : "Enable polling and Staff TELEX"}</button>` : ""}</article>`).join("");
     el("hccStations").querySelectorAll("[data-hcc-station]").forEach(button => {

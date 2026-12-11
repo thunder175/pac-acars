@@ -15,6 +15,7 @@ from flask import Blueprint, jsonify, request, session
 from itsdangerous import BadData, URLSafeTimedSerializer
 
 import hoppie
+import hoppie_retention
 import site_mode
 
 STATIONS = {"PACLD": "Load Control", "PACOPS": "Operations"}
@@ -61,11 +62,9 @@ def enabled(con, station):
     return bool(row and row[0])
 
 
-def review_count(con, station, source):
-    table, status = ("hoppie_inbox", "review") if source == "inbox" else ("hoppie_outbound", "unconfirmed")
-    return con.execute(f"""SELECT COUNT(*) FROM {table} t WHERE t.station=? AND t.status=?
-        AND NOT EXISTS(SELECT 1 FROM hoppie_review r WHERE r.source=? AND r.ref=CAST(t.id AS TEXT))""",
-                       (station, status, source)).fetchone()[0]
+def unresolved_outbound_count(con, station):
+    return con.execute("""SELECT COUNT(*) FROM hoppie_outbound t WHERE t.station=? AND t.status='unconfirmed'
+        AND NOT EXISTS(SELECT 1 FROM hoppie_review r WHERE r.source='outbox' AND r.ref=t.id)""", (station,)).fetchone()[0]
 
 
 def prune(con, now):
@@ -107,7 +106,7 @@ def incoming_text(body):
 def start_outbound(con, message_id, station, recipient, kind, body, code, *, request_key=None,
                    actor=None, pilot_id=None, booking_at=None, reply_to=None):
     """Record intent before network I/O. An interrupted intent is never replayed."""
-    if review_count(con, station, "outbox") >= REVIEW_LIMIT:
+    if unresolved_outbound_count(con, station) >= REVIEW_LIMIT:
         return False
     now = time.time()
     con.execute("""INSERT INTO hoppie_outbound VALUES (?,?,?,?,?,?,?,?,?,'unconfirmed',NULL,?,?,?,?)""",
@@ -194,14 +193,14 @@ def station_status(con, configured, staging):
         if row["station"] not in STATIONS:
             continue
         station = row["station"]
-        review = review_count(con, station, "inbox")
+        review = hoppie_retention.count_reviews(con, station)
         output.append(dict(station=station, role=STATIONS[station], configured=configured, enabled=bool(row["enabled"]),
                            last_attempt=row["last_attempt"], last_success=row["last_success"], last_error=row["last_error"],
                            next_poll_at=max(row["next_poll_at"], row["last_attempt"] + 45 if row["last_attempt"] else 0),
                            pending=con.execute("SELECT COUNT(*) FROM hoppie_inbox WHERE station=? AND status IN ('pending','processing')", (station,)).fetchone()[0],
-                           review=review, review_paused=review >= REVIEW_LIMIT,
+                           review=review, review_backlog=review >= hoppie_retention.REVIEW_WARNING,
                            outbound_issues=con.execute("SELECT COUNT(*) FROM hoppie_outbound WHERE station=? AND status IN ('failed','unconfirmed')", (station,)).fetchone()[0],
-                           outbound_unresolved=review_count(con, station, "outbox"),
+                           outbound_unresolved=unresolved_outbound_count(con, station),
                            can_send=bool(configured and not staging and row["enabled"])))
     return output
 

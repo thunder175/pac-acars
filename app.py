@@ -57,6 +57,7 @@ import shutil
 import economics
 import system_flights
 import hoppie
+import hoppie_retention
 import staff_hoppie
 import acars_core
 import conflict_zones  # noqa: E402  (restricted and caution airspace)
@@ -2822,7 +2823,6 @@ def hoppie_send_loadsheet(booking, cs, pid=None, *, receipt=None, station_code=N
 
 HOPPIE_REQUEST_AGE = 300      # A delayed anonymous request should be sent again by the cockpit.
 HOPPIE_INTERRUPTED_AGE = 300  # Longer than a normal relay attempt, including database contention.
-HOPPIE_REVIEW_LIMIT = 256
 HOPPIE_BATCH_WORK = 8
 HOPPIE_TERMINAL_AGE = 7 * 86400
 HOPPIE_TERMINAL_LIMIT = 2000
@@ -2850,6 +2850,7 @@ def _hoppie_inbox_init(con):
         status TEXT NOT NULL, detail TEXT, updated_at REAL NOT NULL, PRIMARY KEY (pilot_id,booking_at,event)
     )""")
     con.execute("CREATE INDEX IF NOT EXISTS hoppie_oooi_status_time ON hoppie_oooi(status,updated_at)")
+    hoppie_retention.migrate(con)
     staff_hoppie.migrate(con)
 
 
@@ -2933,18 +2934,20 @@ def _hoppie_finish(message_id, status, detail=None):
                     (status, detail, time.time(), message_id))
 
 
-def _hoppie_prune(con, now):
+def _hoppie_prune(con, now, station=hoppie.STATION):
     con.execute("""UPDATE hoppie_inbox SET status='review',detail='Interrupted processing; delivery unknown',updated_at=?
                    WHERE status='processing' AND updated_at<?""", (now, now - HOPPIE_INTERRUPTED_AGE))
     con.execute("""UPDATE hoppie_inbox SET status='ignored',detail='Stale request; pilot should request again',updated_at=?
                    WHERE status='pending' AND received_at<? AND station IN (SELECT station FROM hoppie_station_policy WHERE enabled=1)""",
                 (now, now - HOPPIE_REQUEST_AGE))
+    backlog = hoppie_retention.maintain_reviews(con, now, station)
     con.execute("DELETE FROM hoppie_inbox WHERE status IN ('done','ignored') AND updated_at<?", (now - HOPPIE_TERMINAL_AGE,))
-    for station in staff_hoppie.STATIONS:
+    for station_id in staff_hoppie.STATIONS:
         con.execute("""DELETE FROM hoppie_inbox WHERE id IN (SELECT id FROM hoppie_inbox WHERE station=? AND status IN ('done','ignored')
-                       ORDER BY id DESC LIMIT -1 OFFSET ?)""", (station, HOPPIE_TERMINAL_LIMIT))
+                       ORDER BY updated_at DESC,id DESC LIMIT -1 OFFSET ?)""", (station_id, HOPPIE_TERMINAL_LIMIT))
     con.execute("DELETE FROM hoppie_oooi WHERE status IN ('sent','failed','printer') AND updated_at<?", (now - 30 * 86400,))
     staff_hoppie.prune(con, now)
+    return backlog
 
 
 def _hoppie_process_receipt(code, message):
@@ -3002,8 +3005,6 @@ def _hoppie_drain(code, station=hoppie.STATION):
         _hoppie_finish(message["id"], status, detail)
         if status == "pending":
             break
-        if status == "review":
-            print("hoppie receipt requires review:", message["id"], detail)
         if status != "ignored":
             time.sleep(2)
 
@@ -3015,9 +3016,12 @@ def _hoppie_poll_cycle(code, station=hoppie.STATION):
         if not owner:
             return
         with closing(db()) as con, con:
-            _hoppie_prune(con, time.time())
-            if not staff_hoppie.enabled(con, station):
-                return
+            backlog = _hoppie_prune(con, time.time(), station)
+            enabled = staff_hoppie.enabled(con, station)
+        if backlog:
+            app.logger.warning("Hoppie %s inbox has %d unresolved receipts", station, backlog)
+        if not enabled:
+            return
         _hoppie_drain(code, station)
         with closing(db()) as con, con:
             con.execute("BEGIN IMMEDIATE")
@@ -3026,8 +3030,6 @@ def _hoppie_poll_cycle(code, station=hoppie.STATION):
                                   ON p.station=g.station WHERE g.station=?""", (station,)).fetchone()
             if (not gate["enabled"] or now < gate["next_poll_at"]
                     or con.execute("SELECT 1 FROM hoppie_inbox WHERE station=? AND status='pending'", (station,)).fetchone()):
-                return
-            if staff_hoppie.review_count(con, station, "inbox") >= HOPPIE_REVIEW_LIMIT:
                 return
             if con.execute("SELECT 1 FROM hoppie_station_policy WHERE last_attempt>?", (now - 3,)).fetchone():
                 return

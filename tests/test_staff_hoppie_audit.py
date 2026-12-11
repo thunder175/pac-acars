@@ -17,6 +17,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import hoppie
+import hoppie_retention
 import staff_hoppie
 
 
@@ -411,20 +412,32 @@ class CenterTests(unittest.TestCase):
         self.assertTrue(status["PACLD"]["enabled"])
         self.assertFalse(status["PACOPS"]["enabled"])
 
-    def test_review_releases_backpressure_without_relay_and_retains_until_age_limit(self):
+    def test_inbound_backlog_is_advisory_and_review_retention_differs_by_station_and_resolution(self):
         A = self.A
-        self.batch([("PGI402", "telex", "GATE READY")])
-        with patch.object(A, "HOPPIE_REVIEW_LIMIT", 1):
-            A._hoppie_poll_cycle("FIXTURECODE")
-            self.poll.assert_not_called()
-            ref = self.read()["rows"][0]["ref"]
-            self.assertEqual(self.post("review", {"source": "inbox", "ref": ref}).status_code, 200)
-            A._hoppie_poll_cycle("FIXTURECODE")
-            self.poll.assert_called_once()
-        self.assertEqual(self.read()["rows"][0]["status"], "review")
+        self.assertEqual(self.post("stations/PACOPS", {"enabled": True}).status_code, 200)
+        self.batch([("PGI402", "telex", "GATE READY"), ("PGI403", "telex", "REQUEST RAMP")])
+        self.batch([("PGI404", "telex", "IN RANGE")], station="PACOPS")
+        reviewed = self.read(callsign="PGI402")["rows"][0]
+        self.assertEqual(self.post("review", {"source": "inbox", "ref": reviewed["ref"], "note": "Coordinated"}).status_code, 200)
+        self.update("UPDATE hoppie_inbox SET received_at=? WHERE station='PACLD'", (time.time() - 8 * 86400,))
+        with patch.object(hoppie_retention, "REVIEW_WARNING", 1):
+            health = {row["station"]: row for row in self.client.get("/api/staff/hoppie/stations").json["stations"]}
+            self.assertTrue(health["PACLD"]["review_backlog"])
+            self.assertTrue(health["PACOPS"]["review_backlog"])
+            A._hoppie_poll_cycle("FIXTURECODE", "PACOPS")
+            self.poll.assert_called_once_with("FIXTURECODE", station="PACOPS")
+            self.assertEqual(self.read(callsign="PGI403")["rows"][0]["status"], "review")
         with closing(A.db()) as con, con:
-            staff_hoppie.prune(con, time.time() + 31 * 86400)
-        self.assertEqual(self.read()["rows"], [])
+            A._hoppie_prune(con, time.time(), "PACLD")
+        expired = self.read(callsign="PGI403")["rows"][0]
+        self.assertEqual(expired["status"], "ignored")
+        self.assertIn(hoppie_retention.AGED_OUT, expired["detail"])
+        self.assertEqual(self.read(callsign="PGI404")["rows"][0]["status"], "review")
+        kept = self.read(callsign="PGI402")["rows"][0]
+        self.assertEqual((kept["status"], kept["resolution"]), ("review", "Coordinated"))
+        with closing(A.db()) as con, con:
+            A._hoppie_prune(con, time.time() + 31 * 86400, "PACLD")
+        self.assertEqual(self.read(callsign="PGI402")["rows"], [])
         self.send.assert_not_called()
 
 

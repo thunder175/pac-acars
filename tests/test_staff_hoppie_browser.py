@@ -2,6 +2,7 @@
 from contextlib import closing
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -19,11 +20,12 @@ PASSWORD = "Offline-Center-Staff-2026"
 
 
 def fixture(app):
+    from hoppie_retention import REVIEW_WARNING
     from staff_hoppie import finish_outbound, start_outbound
     staff = app.app.test_client()
     assert staff.post("/api/auth/setup", json={"password": PASSWORD}).status_code == 200
     now = time.time()
-    app._hoppie_store_batch([(f"PGI42{i:02}", "telex", "ARRIVAL UPDATE") for i in range(29)], now - 500, {}, "FAKELOGON")
+    app._hoppie_store_batch([(f"PGI42{i:02}", "telex", "ARRIVAL UPDATE") for i in range(REVIEW_WARNING)], now - 500, {}, "FAKELOGON")
     app._hoppie_store_batch([("PGI404", "telex", '<img src=x onerror="window.hccInjected=1">')], now - 100, {}, "FAKELOGON", "PACOPS")
     app._hoppie_store_batch([("PGI402", "telex", "AT THE GATE KCVG. REQUEST RAMP CONTACT.\nSTANDING BY ON COMPANY ACARS.")],
                            now, {"PGI402": [("PAC0001", now - 3600, True)]}, "FAKELOGON", "PACOPS")
@@ -104,6 +106,9 @@ def exercise(app, url, sent, poll_count):
         assert not sent
         page.get_by_role("button", name="Stations", exact=True).click()
         expect(page.locator("#hccStations")).to_contain_text("Last successful poll")
+        pacld = page.locator("#hccStations article").filter(has_text="PACLD")
+        expect(pacld).to_contain_text("High backlog")
+        expect(pacld.locator("dt").filter(has_text="Next eligible poll").locator("xpath=following-sibling::dd[1]")).to_have_text(re.compile(r"Z$"))
         screenshot(page, "stations.png")
         page.once("dialog", lambda message: message.accept())
         page.get_by_role("button", name="Enable polling and Staff TELEX", exact=True).click()
