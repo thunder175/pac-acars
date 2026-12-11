@@ -28,6 +28,9 @@ browser is the interface. Everything the airline knows lives in `data/`.
 `va.init(...)` receives shared objects from `app.py` (database, fleet, missions,
 routes, airports, partners, helpers) so the two modules don't import each other.
 
+The [website performance guide](docs/website-performance-phase1.md) describes response cache ownership,
+invalidation, and the fleet work performed by display requests.
+
 ## Browser
 
 | File | What it does |
