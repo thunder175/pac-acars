@@ -227,6 +227,14 @@ class CacheTests(unittest.TestCase):
             self.build_home = lambda: "large body"
             self.client().get("/api/va/home?q=oversize")
             self.assertFalse(any(key[2] == b"q=oversize" for key in speedup._store))
+        speedup.invalidate()
+        self.build_home = lambda: 1
+        with patch.object(speedup, "MAX_BYTES", 5):
+            for index in (1, 2, 3):
+                self.client().get(f"/api/va/home?q={index}")
+            self.assertEqual(len(speedup._store), 2)
+        long_query = self.client().get("/api/va/home?q=" + "a" * speedup.MAX_QUERY_BYTES)
+        self.assertNotIn("X-PAC-Cache", long_query.headers)
         with patch.object(speedup.time, "monotonic", side_effect=(100, 100, 109, 110, 110)):
             browser = self.client("first")
             self.assertEqual(browser.get("/api/va/board").headers["X-PAC-Cache"], "miss")
