@@ -204,7 +204,10 @@ async function loadOps() {
   else staffEvents(undefined, body);
 }
 async function loadStaff() {
-  try { S.staff = await api("/api/staff/overview"); renderStaff(); } catch (e) { toast(e.message); }
+  try {
+    S.staff = await api("/api/staff/overview");
+    if (!$("#view-staff").hidden && S.me?.staff) renderStaff();
+  } catch (e) { toast(e.message); }
 }
 function renderStaff() {
   closeStaffHoppie();

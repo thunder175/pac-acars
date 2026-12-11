@@ -11,6 +11,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
+from werkzeug.security import generate_password_hash
 from werkzeug.serving import make_server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +28,8 @@ def fixture(app):
     app._hoppie_store_batch([("PGI402", "telex", "AT THE GATE KCVG. REQUEST RAMP CONTACT.\nSTANDING BY ON COMPANY ACARS.")],
                            now, {"PGI402": [("PAC0001", now - 3600, True)]}, "FAKELOGON", "PACOPS")
     with closing(app.db()) as con, con:
+        con.execute("INSERT INTO pilots(id,name,status,password_hash) VALUES ('PAC0002','Dispatch Test','Active',?)",
+                    (generate_password_hash(PASSWORD),))
         documented = uuid4().hex
         start_outbound(con, documented, "PACOPS", "PGI815", "telex", "PLANNING ADVISED. CHECK YOUR RELEASE BEFORE DEPARTURE.", "FAKELOGON", actor="PAC0001")
         finish_outbound(con, documented, None)
@@ -45,16 +48,20 @@ def exercise(app, url, sent, poll_count):
         if images:
             page.screenshot(path=str(Path(images) / name), full_page=True, animations="disabled")
 
-    def context_for(browser, viewport, dark=False):
+    def sign_in(browser, viewport, dark=False, pilot_id="PAC0001", view="staff"):
         ctx = browser.new_context(base_url=url, viewport=viewport, color_scheme="dark" if dark else "light")
         ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
-        assert ctx.request.post("/api/auth/login", data={"pilot_id": "PAC0001", "password": PASSWORD}).ok
+        assert ctx.request.post("/api/auth/login", data={"pilot_id": pilot_id, "password": PASSWORD}).ok
         p = ctx.new_page()
         p.set_default_timeout(8000)
-        p.goto("/#staff")
+        p.goto("/#" + view)
         consent = p.locator("#consentOk")
         if consent.is_visible():
             consent.click()
+        return ctx, p
+
+    def context_for(browser, viewport, dark=False):
+        ctx, p = sign_in(browser, viewport, dark)
         p.locator('[data-sg="Operations"]').click()
         p.locator('[data-st="hoppie"]').click()
         expect(p.locator("#hccTitle")).to_have_text("Hoppie Communications Center")
@@ -101,6 +108,7 @@ def exercise(app, url, sent, poll_count):
         page.once("dialog", lambda message: message.accept())
         page.get_by_role("button", name="Enable polling and Staff TELEX", exact=True).click()
         expect(page.locator("[data-hcc-station='PACOPS']")).to_have_text("Disable polling and Staff TELEX")
+        screenshot(page, "full-staff-station-administration.png")
         page.get_by_role("button", name="Compose TELEX").click()
         page.get_by_label("Sending station").select_option("PACOPS")
         page.get_by_label("Aircraft callsign").fill("PGI401")
@@ -132,6 +140,90 @@ def exercise(app, url, sent, poll_count):
         assert poll_count == []
         page.evaluate("show('home')")
         expect(page.locator("#hccDetail")).to_have_count(0)
+
+        page.locator("#mgmtDisclosure").click()
+        page.locator('#mainNav [data-view="staff"]').click()
+        page.locator('[data-sg="Company"]').click()
+        page.locator('[data-st="roles"]').click()
+        page.locator("#roRole").select_option("dispatcher")
+        page.locator("#roPid").fill("PAC0002")
+        page.locator("#roGo").click()
+        revoke = page.locator('[data-rm="PAC0002|dispatcher"]')
+        expect(revoke).to_be_visible()
+        screenshot(page, "dispatcher-role-assignment.png")
+
+        dispatch, desk = sign_in(browser, {"width": 1440, "height": 960}, pilot_id="PAC0002", view="dashboard")
+        requests = []
+        desk.on("request", lambda req: requests.append(req.url))
+        menu = desk.get_by_role("button", name="Hoppie Communications Center", exact=True)
+        expect(menu).to_be_visible()
+        expect(desk.locator('#mainNav [data-view="staff"]')).to_be_hidden()
+        screenshot(desk, "dispatcher-management-navigation.png")
+        menu.click()
+        expect(desk.locator("#hccPage")).to_have_text("Page 1")
+        desk.get_by_role("button", name="Next", exact=True).click()
+        expect(desk.locator("#hccPage")).to_have_text("Page 2")
+        desk.get_by_role("button", name="Previous", exact=True).click()
+        expect(desk.locator("#hccPage")).to_have_text("Page 1")
+        desk.locator("#hccFilters").get_by_label("Callsign").fill("PGI402")
+        desk.locator("#hccFilters").get_by_role("button", name="Apply").click()
+        desk.get_by_role("button", name="PGI402 → PACOPS").click()
+        expect(desk.locator("#hccDetail pre")).to_contain_text("RAMP CONTACT")
+        screenshot(desk, "dispatcher-communications-center.png")
+        desk.get_by_role("button", name="Mark reviewed").click()
+        desk.get_by_label("Resolution note").fill("Dispatcher coordinated the synthetic ramp request.")
+        desk.get_by_role("button", name="Save review").click()
+        expect(desk.locator("#hccDetail")).to_contain_text("PAC0002")
+        desk.get_by_role("button", name="Reply", exact=True).click()
+        expect(desk.get_by_label("Sending station")).to_have_value("PACOPS")
+        expect(desk.get_by_label("Aircraft callsign")).to_have_value("PGI402")
+        desk.get_by_label("Message", exact=True).fill("RAMP CONTACT CONFIRMED.")
+        desk.get_by_role("button", name="Review transmission").click()
+        screenshot(desk, "dispatcher-reply.png")
+        with patch.object(app.time, "time", return_value=time.time() + 10):
+            desk.get_by_role("button", name="Confirm & send").click()
+            expect(desk.locator("#hccResult")).to_contain_text("Relay accepted")
+        desk.get_by_role("button", name="Close", exact=True).click()
+
+        dispatch_mobile, small = sign_in(browser, {"width": 390, "height": 844}, dark=True, pilot_id="PAC0002", view="dashboard")
+        expect(small.locator("#view-dashboard")).to_be_visible()
+        small.locator("#navToggle").click()
+        small.get_by_role("button", name="Hoppie Communications Center", exact=True).click()
+        expect(small.locator("#hccTitle")).to_be_visible()
+        small.get_by_role("button", name="Stations", exact=True).click()
+        expect(small.locator("#hccStations")).to_contain_text("Last successful poll")
+        expect(small.locator("[data-hcc-station]")).to_have_count(0)
+        assert small.locator("#hccCenter").evaluate("node => node.scrollWidth <= node.clientWidth + 2")
+        screenshot(small, "dispatcher-read-only-stations.png")
+        small.get_by_role("button", name="Compose TELEX").click()
+        expect(small.get_by_role("dialog")).to_be_visible()
+        dispatch_mobile.request.post("/api/auth/logout")
+        # Submit a draft after the browser session has ended.
+        small.get_by_label("Aircraft callsign").fill("PGI410")
+        small.get_by_label("Message", exact=True).fill("SESSION HAS ENDED.")
+        small.get_by_role("button", name="Review transmission").click()
+        small.get_by_role("button", name="Confirm & send").click()
+        expect(small.locator("#hccCenter")).to_have_count(0)
+        expect(small.locator("#signinDlg")).to_be_visible()
+        dispatch_mobile.close()
+
+        desk.evaluate("show('staff')")
+        expect(desk.locator("#view-home")).to_be_visible()
+        expect(desk.locator("#hccCenter")).to_have_count(0)
+        menu.click()
+        expect(desk.locator("#hccCenter")).to_have_count(1)
+        desk.get_by_label("Auto-refresh").check()
+        desk.get_by_role("button", name="Compose TELEX").click()
+        expect(desk.get_by_role("dialog")).to_be_visible()
+        revoke.click()
+        expect(revoke).to_have_count(0)
+        desk.bring_to_front()
+        expect(desk.locator("#hccCenter")).to_have_count(0, timeout=15000)
+        expect(desk.locator("#view-dashboard")).to_be_visible()
+        expect(menu).to_be_hidden()
+        assert not any("/api/staff/overview" in path for path in requests)
+        assert sent[2:] == [("PACOPS", "PGI402", "RAMP CONTACT CONFIRMED.")] and poll_count == []
+        dispatch.close()
         ctx.close()
 
         mobile, phone = context_for(browser, {"width": 390, "height": 844}, dark=True)

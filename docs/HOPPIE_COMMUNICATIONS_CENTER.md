@@ -1,6 +1,22 @@
 # Hoppie Communications Center
 
-Open **Management → Staff → Operations → Hoppie Communications Center** as full Staff. Incoming, Outgoing, PACOPS acknowledgments, Flight printer and Stations share PAC's Staff navigation. The 12-second auto-refresh is off by default and reads saved records only while this panel is visible in an active browser tab.
+Full Staff can open **Management → Staff → Operations → Hoppie Communications Center**. Dispatchers can open **Management → Hoppie Communications Center**. With a single Management section, PAC displays its name as a direct menu button. Both paths use the same Incoming, Outgoing, PACOPS acknowledgments, Flight printer and Stations views. The 12-second auto-refresh is off by default and reads saved records only while the center is visible in an active browser tab, including when a dialog is open.
+
+## Dispatcher access
+
+From **Management → Staff → Company → Roles**, the CEO selects **Dispatcher**, enters the pilot ID and chooses **Give role**. Use **Remove** next to the assignment to revoke it. Dispatcher is additive, uses the existing company role records and carries no automatic stipend. The pilot's dashboard lists their Dispatcher responsibilities. Dispatchers monitor company messages and station health, coordinate routine communications, and escalate release changes, station outages and operational decisions to authorized staff.
+
+| Operation | Dispatcher alone | Full Staff |
+| --- | --- | --- |
+| Open the center, browse all communications journals and read station health | Allowed | Allowed |
+| Compose or reply through an enabled station and record a message review | Allowed | Allowed |
+| Change the Hoppie logon or station configuration | Denied | Allowed |
+| Manage company roles | Denied | CEO authorization required |
+| Open general Staff, change a release, or administer PIREPs, fleet, pilots or finances | Denied | Existing permissions apply |
+
+The exact Dispatcher grant is `GET /api/staff/hoppie/audit`, `GET /api/staff/hoppie/stations`, `POST /api/staff/hoppie/send` and `POST /api/staff/hoppie/review`. Other methods, including implicit `HEAD` and `OPTIONS`, and any unlisted paths receive no grant from Dispatcher. Both the application gate and Communications Center check current access. A website session is required, and writes use the existing signed session-bound CSRF token. The center never loads the general Staff overview for a Dispatcher.
+
+Removing Dispatcher takes effect on the next protected request, including one sent from a tab that is already open. The center clears displayed records, closes dialogs, stops refresh and updates navigation when the browser detects loss of access. A paused, hidden or idle tab may retain already-rendered data until it makes a request. Before sending, PAC checks the operator's current role after acquiring the station lock. If access has been revoked by that check, PAC records a failed local outcome with no relay attempt time. A revocation that arrives after the final check can race with submission. PAC preserves the actual outcome and authenticated operator, and Hoppie provides no recall mechanism. Reviews record the reviewer, time and optional resolution while preserving the original outcome and booking association.
 
 ## Independent review
 
@@ -13,7 +29,9 @@ Reviewed the six Communications Center commits through `95a416c` against validat
 | High | The audit lacked a resolution workflow. Uncertain records could leave a station suspended with no Staff path to reconcile it. | Review records keep the original status and record actor, date and note. An unresolved count gates POLL, and resolving an entry releases that gate without transmitting anything. Tests exercise retained outcomes and the gate. |
 | Medium | The pilot-facing printer is tied to an active booking and the original audit did not offer durable PACLD content or callsign. An OOOI relay outcome retained after filing had limited context. | New PACLD, PACOPS and manual attempts share `hoppie_outbound`. OPS reads the corresponding outbound entry when available and continues to show legacy rows with unavailable fields. The printer remains a separate view. Existing filing and automatic service regressions and the manual history tests cover the handoffs. |
 | Medium | The standalone details panel sat above the Staff navigation and only filtered by inbound callsign. It lacked refresh lifecycle checks, station controls and actual browser verification. | The bundled Staff panel offers local filters, pagination, refresh, composition and review. It clears rendered messages on leave or session expiry. Chromium covers desktop, dark mobile, safe rendering, replies, outcomes, pagination, review, auto-refresh and session expiry. |
-| Medium | The prototype depended on a source-extracted Flask gate test. That could pass even if the application or scoped roles exposed the data. | Integration tests use the real site auth and SQLite migrations. Ordinary pilots and the Director of Operations receive 403, visitors receive 401, and full Staff web sessions may use the panel. ACARS keys do not grant access. Write requests use a signed session-bound CSRF header, JSON, bounded bodies and parameterized queries. Responses use private, no-store caching. |
+| Medium | The prototype depended on a source-extracted Flask gate test. That could pass even if the application or scoped roles exposed the data. | Integration tests use real site auth and SQLite migrations. Ordinary pilots and the Director of Operations receive 403, visitors receive 401, and Dispatcher and full Staff web sessions may use the panel. ACARS keys do not grant access. Write requests use a signed session-bound CSRF header, JSON, bounded bodies and parameterized queries. Responses use private, no-store caching. |
+| High | The existing first-path-segment rule would share Hoppie credential and station configuration endpoints if used to delegate the center. The original send check also preceded station lock acquisition, which would let a revoked operator reach the relay from an already-started request. | The Dispatcher capability lists exact paths and methods. A second authorization check under the station lock gates relay submission. Tests exercise wrong methods, unlisted endpoints, bearer-only access, a valid CSRF token without permission, and revocation before and after relay submission. |
+| Medium | The center was mounted only in the general Staff view, with refresh paused while a dialog was open. A revoked operator could retain rendered traffic and an open draft until another request. | The same component mounts in the direct workspace without fetching Staff overview. Auto-refresh continues with a dialog open while the browser tab is active. On authorization failure the component cancels pending reads, clears records and CSRF state, closes dialogs, and updates navigation. Chromium exercises both paths, session expiry and revocation with an open compose dialog. |
 
 ## Stations and message handling
 
@@ -38,6 +56,8 @@ Incoming history distinguishes automatic requests, general TELEX, unsupported pa
 
 The transactional SQLite migration extends `hoppie_inbox` with station and classification and adds `hoppie_station_policy`, `hoppie_outbound` and `hoppie_review` with query indexes. Older inbox rows default to PACLD. The original two-column polling gate remains compatible with the reliability release's write statement during rollback. Existing Staff bookmarks, bookings, PIREPs and printer records remain usable. No dependency or deployment-service changes are required. Station controls persist in the shared logbook, including backups and restores. Limits are storage and transport safeguards, and the operator-facing policy is the station enablement control.
 
+Dispatcher itself requires no migration, configuration change or new dependency. Restoring a build without this role removes the scoped access. Existing assignment rows are inert on that build and take effect again if the role is restored with the same database. Revoke the assignment before rollback if access should stay removed after upgrading again.
+
 Before deploy, verify the normal logbook/settings backup and stop competing Hoppie station processes. Use the normal versioned PAC deploy. Verify `/up`, Staff auth, both station defaults and the existing PACLD printer and automatic route. Enable PACOPS only after authorization. A rollback preserves the additive schema and history. Older versions do not know the Communications Center controls, and older journal versions may lack receipt status or retained body. Leave the new stations inactive on an older release, and reconcile uncertain attempts before retesting. Follow the site's backup and restore procedures if data recovery is needed. [Deployment guide](../deploy/DEPLOY.md)
 
 ## OpenCMU 0.9.1
@@ -50,7 +70,7 @@ A future `progress` receiver needs explicit sender and route correlation, treatm
 
 Perform these steps only with approval from the station owner, on the authorized network and callsigns. Keep production traffic out of the test and use a known test booking.
 
-1. Check that the operator can open the Staff panel and an ordinary pilot has no access. Verify PACLD is enabled and PACOPS stays disabled until the operator enables it.
+1. Check that full Staff can open the Staff panel and an ordinary pilot has no access. Have the CEO assign Dispatcher to an approved test pilot, verify that the pilot can open the center but cannot change station policy, and revoke the role when testing ends. Verify PACLD is enabled and PACOPS stays disabled until full Staff enables it.
 2. Request a PACLD loadsheet from OpenCMU using `REQ LS`. Verify the route, callsign, edition and structured weights at the cockpit and in the saved journal.
 3. Enable the authorized PACOPS station. Compose a distinctive test TELEX, verify the preview and confirm it once. Verify actual cockpit receipt separately from the relay outcome.
 4. Send a distinct general TELEX from the cockpit to PACOPS. Check sender, receiver, content, UTC time and any matching booking. Reply from PACOPS and verify both cockpit receipt and the local reply reference.

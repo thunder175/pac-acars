@@ -212,7 +212,7 @@ class Rejected(ValueError):
         self.status = status
 
 
-def send_manual(db, data, booking_index, actor, body):
+def send_manual(db, data, booking_index, actor, body, can_relay):
     station, recipient = body.get("station"), body.get("recipient")
     if not isinstance(station, str) or station not in STATIONS:
         raise Rejected("Choose an authorized company station.")
@@ -270,10 +270,14 @@ def send_manual(db, data, booking_index, actor, body):
     # No database lock is held while the relay request is in flight.
     with hoppie.station_lock(data, station, manual_send=True) as owner:
         with closing(db()) as con:
-            permitted = owner and enabled(con, station) and hoppie.logon(data) == code
+            station_ready = owner and enabled(con, station) and hoppie.logon(data) == code
+            revoked = station_ready and not can_relay(con)
+        permitted = station_ready and not revoked
         if not owner:
             why = "Another Staff TELEX is in progress at this station."
-        elif not permitted:
+        elif revoked:
+            why = "Transmission skipped because Communications Center access was revoked."
+        elif not station_ready:
             why = "Hoppie transmission skipped (station settings changed)."
         else:
             try:
@@ -283,6 +287,8 @@ def send_manual(db, data, booking_index, actor, body):
     why = redacted(why, code)
     with closing(db()) as con, con:
         finish_outbound(con, message_id, why, attempted=permitted)
+    if revoked:
+        raise Rejected(why, 403)
     return dict(id=message_id, status=hoppie.delivery_status(why), detail=why, duplicate=False)
 
 
@@ -299,8 +305,13 @@ def register(app, db, data, booking_index):
 
     @bp.before_request
     def authorize():
-        if not auth.is_staff() or session.get("pid") != auth.current_id():
-            return jsonify(error="Sign in to the website using a full Staff account."), 403
+        pilot = auth.current()
+        if not pilot or session.get("pid") != pilot["id"]:
+            return jsonify(error="Sign in to the website to use the Communications Center."), 403
+        if not pilot["staff"]:
+            with closing(db()) as con:
+                if not auth.may_staff_path(con, pilot, request.path, request.method):
+                    return jsonify(error="You do not have access to this Communications Center operation."), 403
         if request.method == "POST":
             token = request.headers.get("X-Hoppie-CSRF", "")
             if len(token) > 400 or not token.isascii() or request.headers.get("Sec-Fetch-Site") == "cross-site" or not request.is_json:
@@ -361,10 +372,12 @@ def register(app, db, data, booking_index):
         staging = site_mode.staging()
         with closing(db()) as con:
             rows = station_status(con, bool(hoppie.logon(data)), staging)
-        return jsonify(stations=rows, staging=staging, csrf_token=signer().dumps(csrf_scope()))
+        return jsonify(stations=rows, staging=staging, can_configure=auth.is_staff(), csrf_token=signer().dumps(csrf_scope()))
 
     @bp.post("/stations/<station>")
     def configure(station):
+        if not auth.is_staff():
+            raise Rejected("Only full Staff can configure Hoppie stations.", 403)
         body = payload()
         if station not in STATIONS or type(body.get("enabled")) is not bool:
             raise Rejected("Choose an authorized station and polling state.")
@@ -377,7 +390,14 @@ def register(app, db, data, booking_index):
 
     @bp.post("/send")
     def send():
-        return jsonify(send_manual(db, data, booking_index, auth.current_id(), payload()))
+        actor = auth.current_id()
+
+        def can_relay(con):
+            # The per-request pilot was loaded before journaling and taking the station lock.
+            pilot = con.execute("SELECT id,staff,password_hash,status FROM pilots WHERE id=?", (actor,)).fetchone()
+            return auth.active_pilot(pilot) and auth.may_staff_path(con, pilot, request.path, request.method)
+
+        return jsonify(send_manual(db, data, booking_index, actor, payload(), can_relay))
 
     @bp.post("/review")
     def review():

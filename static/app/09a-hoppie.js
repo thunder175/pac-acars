@@ -9,7 +9,7 @@ const HCC_COPY = { inbox: "PACLD and PACOPS receipts and automatic service reque
   outbox: "Saved relay attempts. Relay acceptance means Hoppie accepted the transmission. Aircraft receipt is unknown.",
   ops: "Departure and arrival outcomes, including after filing. Older records may lack text or callsign.",
   printer: "Messages on active bookings. Filing or canceling a booking clears its active printer.",
-  stations: "Enable polling and Staff transmissions for an authorized company station. Existing automatic outbound services retain their own settings." };
+  stations: "Polling and relay health for company stations. Automatic outbound services have their own settings." };
 const HCC_PATH = "/api/staff/hoppie";
 
 function closeStaffHoppie(forget = false) {
@@ -24,12 +24,14 @@ function hccUtc(value) {
   return Number.isNaN(date.getTime()) ? "Unavailable" : date.toISOString().replace("T", " ").slice(0, 19) + "Z";
 }
 
-function staffHoppieCenter() {
-  if (!S.me?.staff || $("#view-staff").hidden) return;
-  const host = $("#staffBody");
+function staffHoppieCenter(host = $("#staffBody")) {
+  const view = host?.closest(".view");
+  if (!view || view.hidden || !hasCap("hoppie_comms")) return;
+  closeStaffHoppie();
+  const context = S.me.staff ? "Company TELEX and saved ACARS activity" : "Dispatcher workspace · Company TELEX and station health";
   const state = hoppieCenterPreferences;
   host.innerHTML = `<section class="hcc" id="hccCenter" aria-labelledby="hccTitle">
-    <div class="hcc-head"><div><h2 id="hccTitle">Hoppie Communications Center</h2><p class="muted">Company TELEX and saved ACARS activity</p></div>
+    <div class="hcc-head"><div><h2 id="hccTitle">Hoppie Communications Center</h2><p class="muted">${context}</p></div>
       <button class="btn" type="button" id="hccCompose" disabled>Compose TELEX</button></div>
     <div class="hcc-station-strip" id="hccStationStrip" aria-live="polite"></div>
     <div class="hcc-nav" aria-label="Communications views">${Object.entries(HCC_VIEWS).map(([key, label]) => `<button class="chip" type="button" data-hcc-view="${key}" aria-pressed="false">${label}</button>`).join("")}</div>
@@ -57,19 +59,29 @@ function staffHoppieCenter() {
   const root = host.querySelector("#hccCenter");
   const el = id => root.querySelector("#" + id);
   const dialog = el("hccDialog"), filters = el("hccFilters"), rows = el("hccRows"), notice = el("hccNotice");
-  let page = 1, controller, closed = false, timer, stations = [], csrf, selected, records = [];
-  const valid = () => !closed && root.isConnected && !$("#view-staff").hidden && S.me?.staff;
+  const lifetime = new AbortController();
+  let page = 1, controller, closed = false, timer, stations = [], canConfigure = false, csrf, selected, records = [];
+  const valid = () => !closed && root.isConnected && !view.hidden && hasCap("hoppie_comms");
   const available = station => stations.some(item => item.station === station && item.can_send);
   const lookup = record => record.direction === "in" ? `${record.callsign || "—"} → ${record.station}` : `${record.station} → ${record.callsign || "—"}`;
   const status = record => HCC_LABELS[record.status] || record.status || "Unavailable";
   const say = (text, error = false) => { notice.textContent = text; notice.classList.toggle("err", error); };
-  const write = (path, body) => api(HCC_PATH + path, { method: "POST", headers: { "Content-Type": "application/json", "X-Hoppie-CSRF": csrf }, body });
+  async function write(path, body) {
+    try {
+      return await api(HCC_PATH + path, { method: "POST", signal: lifetime.signal,
+        headers: { "Content-Type": "application/json", "X-Hoppie-CSRF": csrf }, body });
+    } catch (error) {
+      // A rejected write can also mean an expired CSRF token. Check read access before closing.
+      if (error.status === 403 && valid()) await load(true, true);
+      throw error;
+    }
+  }
   const option = (key, val) => { const field = filters.elements[key]; if (field.type === "checkbox") field.checked = val === "1"; else field.value = val || ""; };
   el("hccAuto").checked = state.auto;
 
   function paintStations() {
     el("hccCompose").disabled = !stations.some(s => s.can_send);
-    el("hccCompose").title = el("hccCompose").disabled ? "Configure Hoppie and enable an authorized station to compose" : "";
+    el("hccCompose").title = el("hccCompose").disabled ? "No company station is available to send TELEX" : "";
     el("hccStationStrip").innerHTML = stations.map(s => `<span><strong>${esc(s.station)}</strong> ${s.enabled ? "Polling enabled" : "Polling disabled"}
       <span class="muted">· ${s.review} awaiting review</span></span>`).join("");
     el("hccStations").innerHTML = stations.map(s => `<article class="hcc-detail"><h3>${esc(s.station)} <span class="muted">${esc(s.role)}</span></h3>
@@ -80,7 +92,7 @@ function staffHoppieCenter() {
       <dt>Last error</dt><dd>${esc(s.last_error || "None recorded")}</dd><dt>Next eligible poll</dt><dd>${s.enabled && s.configured && !s.review_paused && s.next_poll_at ? hccUtc(s.next_poll_at) : "Unavailable"}</dd>
       <dt>Pending inbox</dt><dd>${s.pending}</dd><dt>Awaiting review</dt><dd>${s.review}${s.review_paused ? " · Polling paused" : ""}</dd>
       <dt>Outbound issues</dt><dd>${s.outbound_issues} · ${s.outbound_unresolved} unresolved</dd></dl>
-      <button class="btn small ghost" type="button" data-hcc-station="${esc(s.station)}" ${s.enabled || s.configured ? "" : "disabled"}>${s.enabled ? "Disable polling and Staff TELEX" : "Enable polling and Staff TELEX"}</button></article>`).join("");
+      ${canConfigure ? `<button class="btn small ghost" type="button" data-hcc-station="${esc(s.station)}" ${s.enabled || s.configured ? "" : "disabled"}>${s.enabled ? "Disable polling and Staff TELEX" : "Enable polling and Staff TELEX"}</button>` : ""}</article>`).join("");
     el("hccStations").querySelectorAll("[data-hcc-station]").forEach(button => {
       button.onclick = async () => {
         const station = stations.find(item => item.station === button.dataset.hccStation);
@@ -145,12 +157,20 @@ function staffHoppieCenter() {
         state.mode !== "stations" ? api(HCC_PATH + "/audit?" + params, opts) : null
       ]);
       if (!valid() || current.signal.aborted) return;
-      if (results[0]) { stations = results[0].stations; csrf = results[0].csrf_token; paintStations(); }
+      if (results[0]) { stations = results[0].stations; canConfigure = results[0].can_configure; csrf = results[0].csrf_token; paintStations(); }
       if (results[1]) paintRows(results[1]);
       say(results[1] && !records.length ? "No matching journal entries." : results[0]?.staging ? "Test site · relay transport is disabled." : "");
     } catch (error) {
       if (current.signal.aborted || !valid()) return;
-      if ([401, 403].includes(error.status)) { closeStaffHoppie(true); return; }
+      if (error.status === 403) {
+        closeStaffHoppie(true);
+        const signedIn = S.authPilot;
+        show("dashboard");
+        toast("Your Communications Center access has ended.");
+        const auth = await api("/api/auth/me", { cache: "no-store" }).catch(() => null);
+        if (auth && S.authPilot === signedIn) { S.me = S.authPilot = auth.pilot; applyAuth(); }
+        return;
+      }
       say(error.message, true);
       rows.replaceChildren(); records = []; selected = null; paintDetail();
     }
@@ -234,7 +254,7 @@ function staffHoppieCenter() {
 
   function schedule() {
     clearInterval(timer);
-    if (state.auto && valid() && !document.hidden) timer = setInterval(() => { if (!dialog.open) load(true, true); }, 12000);
+    if (state.auto && valid() && !document.hidden) timer = setInterval(() => load(true, true), 12000);
   }
   dialog.addEventListener("close", () => { dialog.replaceChildren(); });
   dialog.addEventListener("cancel", event => { if (el("hccClose")?.disabled) event.preventDefault(); });
@@ -250,9 +270,10 @@ function staffHoppieCenter() {
   const leavePage = () => closeStaffHoppie();
   window.addEventListener("pagehide", leavePage);
   activeStaffHoppie = { close() {
-    closed = true; clearInterval(timer); controller?.abort(); document.removeEventListener("visibilitychange", schedule);
+    closed = true; clearInterval(timer); controller?.abort(); lifetime.abort(); document.removeEventListener("visibilitychange", schedule);
     window.removeEventListener("pagehide", leavePage);
-    if (dialog.open) dialog.close(); root.replaceChildren();
+    csrf = selected = null; records = []; stations = [];
+    if (dialog.open) dialog.close(); root.remove();
   } };
   switchView(state.mode);
   schedule();

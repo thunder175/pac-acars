@@ -1,6 +1,6 @@
 """Communications Center requests against real PAC auth, isolated SQLite and mocked Hoppie."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 import json
 import os
 from pathlib import Path
@@ -49,7 +49,9 @@ class CenterTests(unittest.TestCase):
             company.migrate(con)
             con.execute("UPDATE pilots SET staff=1,password_hash='fixture' WHERE id='PAC0001'")
             con.executemany("INSERT INTO pilots(id,name,status,password_hash) VALUES (?,?,'Active','fixture')",
-                            [("PAC0002", "Ordinary pilot"), ("PAC0003", "Operations Director")])
+                            [("PAC0002", "Ordinary pilot"), ("PAC0003", "Operations Director"),
+                             ("PAC0004", "Dispatch pilot"), ("PAC0005", "Non-CEO Staff")])
+            con.execute("UPDATE pilots SET staff=1 WHERE id='PAC0005'")
             company.assign(con, "PAC0003", "dir_ops", "Test scope")
         self.client, self.csrf = self.login()
 
@@ -86,7 +88,16 @@ class CenterTests(unittest.TestCase):
         return dict(station="PACLD", recipient="PGI402", message="CONTACT DISPATCH ON ARRIVAL.",
                     request_id=uuid4().hex, confirmed=True) | changes
 
-    def test_routes_require_full_staff_csrf_and_json(self):
+    def dispatcher(self):
+        self.assertEqual(self.role("dispatcher").status_code, 200)
+        client, token = self.login("PAC0004")
+        self.assertIsNotNone(token)
+        return client, token
+
+    def role(self, role, *, pid="PAC0004", remove=False):
+        return self.client.post("/api/staff/roles", json={"pilot_id": pid, "role": role, "remove": remove})
+
+    def test_routes_require_authorized_browser_session_csrf_and_json(self):
         import auth
 
         for pid, expected in ((None, 401), ("PAC0002", 403), ("PAC0003", 403)):
@@ -106,6 +117,145 @@ class CenterTests(unittest.TestCase):
                          headers={"X-Hoppie-CSRF": self.csrf, "Sec-Fetch-Site": "cross-site"}).status_code, 403)
         self.assertEqual(self.post("send", {"message": "A" * 8200}).status_code, 413)
         self.send.assert_not_called()
+
+    def test_dispatcher_role_is_additive_granted_by_ceo_and_revocable(self):
+        listing = self.client.get("/api/staff/roles").json
+        role = next(r for r in listing["roles"] if r["key"] == "dispatcher")
+        self.assertEqual((role["title"], role["pay"]), ("Dispatcher", 0))
+        self.assertIn("station health", role["watch"])
+        non_ceo, _ = self.login("PAC0005")
+        self.assertEqual(non_ceo.post("/api/staff/roles", json={"pilot_id": "PAC0004", "role": "dispatcher"}).status_code, 403)
+        dispatcher, token = self.dispatcher()
+        self.assertEqual(self.role("dir_ops").status_code, 200)
+        pilot = dispatcher.get("/api/auth/me").json["pilot"]
+        self.assertFalse(pilot["staff"])
+        self.assertEqual(pilot["staff_caps"], ["hoppie_comms", "notices", "operations"])
+        self.assertIn("dispatcher", [p["role"] for p in dispatcher.get("/api/pilot/dashboard").json["staff_playbook"]])
+        self.assertEqual(dispatcher.get("/api/staff/events").status_code, 200)
+        self.assertEqual(self.role("dispatcher", pid="PAC0005").status_code, 200)
+        self.assertTrue(non_ceo.get("/api/staff/hoppie/stations").json["can_configure"])
+        self.assertEqual(self.post("stations/PACOPS", {"enabled": True}, client=non_ceo,
+                                   csrf=non_ceo.get("/api/staff/hoppie/stations").json["csrf_token"]).status_code, 200)
+        self.assertEqual(self.role("dispatcher", remove=True).status_code, 200)
+        self.assertEqual(dispatcher.get("/api/auth/me").json["pilot"]["staff_caps"], ["notices", "operations"])
+        self.assertEqual(dispatcher.get("/api/staff/events").status_code, 200)
+        for endpoint in ("stations", "audit"):
+            self.assertEqual(dispatcher.get("/api/staff/hoppie/" + endpoint).status_code, 403)
+        for endpoint in ("send", "review"):
+            self.assertEqual(self.post(endpoint, self.packet(), client=dispatcher, csrf=token).status_code, 403)
+        self.send.assert_not_called()
+
+    def test_dispatcher_allowlist_denies_non_matching_methods_and_paths_and_bearer_access(self):
+        import auth
+
+        dispatcher, token = self.dispatcher()
+        headers = {"X-Hoppie-CSRF": token}
+        status = dispatcher.get("/api/staff/hoppie/stations")
+        self.assertFalse(status.json["can_configure"])
+        self.assertIn("no-store", status.headers["Cache-Control"])
+        self.assertNotIn("FIXTURECODE", status.get_data(as_text=True))
+        for method, path in (("GET", "hoppie"), ("POST", "hoppie"), ("POST", "hoppie/stations/PACOPS"),
+                             ("GET", "hoppie/stations/PACOPS"), ("GET", "hoppie/experimental"),
+                             ("GET", "hoppie/audit/extra"), ("GET", "hoppie/audit/"), ("POST", "hoppie/audit"),
+                             ("HEAD", "hoppie/audit"), ("OPTIONS", "hoppie/stations"), ("GET", "hoppie/send"),
+                             ("DELETE", "hoppie/review"), ("POST", "roles"), ("GET", "roles"),
+                             ("GET", "overview"), ("GET", "statements"), ("GET", "fleet-types"),
+                             ("GET", "events"), ("POST", "reviews")):
+            with self.subTest(method=method, path=path):
+                self.assertEqual(dispatcher.open("/api/staff/" + path, method=method, headers=headers,
+                                                 json={"enabled": True}).status_code, 403)
+        self.update("INSERT INTO api_keys(key_hash,pilot_id) VALUES (?,'PAC0004')", (auth._hash_token("dispatcher-bearer"),))
+        bearer = self.A.app.test_client()
+        self.assertEqual(bearer.get("/api/staff/hoppie/audit", headers={"Authorization": "Bearer dispatcher-bearer"}).status_code, 403)
+        self.assertEqual(bearer.post("/api/staff/hoppie/send", json=self.packet(),
+                                    headers=headers | {"Authorization": "Bearer dispatcher-bearer"}).status_code, 403)
+        self.assertEqual(dispatcher.post("/api/staff/hoppie/send", json=self.packet()).status_code, 403)
+        self.assertEqual(dispatcher.post("/api/staff/hoppie/send", json=self.packet(),
+                                         headers=headers | {"Sec-Fetch-Site": "cross-site"}).status_code, 403)
+        self.send.assert_not_called()
+
+    def test_dispatcher_journals_reply_send_and_review_keep_audit_attribution(self):
+        dispatcher, token = self.dispatcher()
+        self.batch([("PGI402", "telex", "AT THE GATE")], station="PACOPS")
+        self.update("INSERT INTO hoppie_oooi VALUES ('PAC0001',50,'off','legacy','sent',NULL,100)")
+        printer = {"uplinks": [{"id": "active", "at": 101, "from": "PACLD", "kind": "loadsheet", "text": "DOC"}]}
+        self.update("INSERT INTO bookings VALUES (?,?,?)", ("PAC0001", json.dumps(printer), 50))
+
+        def read(source):
+            response = dispatcher.get("/api/staff/hoppie/audit", query_string={"source": source})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response.headers["Cache-Control"])
+            return response.json["rows"]
+
+        self.assertEqual(read("ops")[0]["ref"], "legacy")
+        self.assertEqual(read("printer")[0]["body"], "DOC")
+        ref = read("inbox")[0]["ref"]
+        reply = self.packet(station="PACOPS", message="COPY", reply_to=int(ref), actor="PAC0001")
+        self.assertEqual(self.post("send", reply, client=dispatcher, csrf=token).status_code, 409)
+        self.assertEqual(self.post("stations/PACOPS", {"enabled": True}).status_code, 200)
+        self.assertEqual(self.post("send", reply, client=dispatcher, csrf=token).json["status"], "sent")
+        self.assertTrue(self.post("send", reply, client=dispatcher, csrf=token).json["duplicate"])
+        self.assertEqual(self.post("send", self.packet(station="PACOPS"), client=dispatcher, csrf=token).status_code, 429)
+        self.send.side_effect = TimeoutError
+        self.assertEqual(self.post("send", self.packet(), client=dispatcher, csrf=token).json["status"], "unconfirmed")
+        self.assertEqual(self.post("review", {"source": "inbox", "ref": str(ref), "note": "Resolved"},
+                                   client=dispatcher, csrf=token).status_code, 200)
+        self.assertEqual((read("inbox")[0]["reviewed_by"], read("inbox")[0]["resolution"]), ("PAC0004", "Resolved"))
+        outbox = {row["station"]: row for row in read("outbox")}
+        self.assertEqual((outbox["PACOPS"]["actor"], outbox["PACOPS"]["reply_to"]), ("PAC0004", int(ref)))
+        self.assertEqual(outbox["PACLD"]["status"], "unconfirmed")
+        self.assertEqual(self.send.call_count, 2)
+        self.poll.assert_not_called()
+
+    def test_revocation_between_journaling_and_station_ownership_prevents_relay(self):
+        dispatcher, token = self.dispatcher()
+        waiting, proceed = Event(), Event()
+        lock = hoppie.station_lock
+
+        @contextmanager
+        def delayed_lock(*args, **kwargs):
+            waiting.set()
+            self.assertTrue(proceed.wait(10))
+            with lock(*args, **kwargs) as owner:
+                yield owner
+
+        packet = self.packet()
+        with patch.object(hoppie, "station_lock", delayed_lock), ThreadPoolExecutor(1) as pool:
+            future = pool.submit(self.post, "send", packet, client=dispatcher, csrf=token)
+            try:
+                self.assertTrue(waiting.wait(10))
+                self.assertEqual(self.rows("SELECT status FROM hoppie_outbound")[0]["status"], "unconfirmed")
+                self.assertEqual(self.role("dispatcher", remove=True).status_code, 200)
+            finally:
+                proceed.set()
+            self.assertEqual(future.result().status_code, 403)
+        record = self.rows("SELECT status, actor, attempt_at, detail FROM hoppie_outbound")[0]
+        self.assertEqual((record["status"], record["actor"], record["attempt_at"]), ("failed", "PAC0004", None))
+        self.assertIn("access was revoked", record["detail"])
+        self.send.assert_not_called()
+
+    def test_revocation_after_relay_started_preserves_the_actual_outcome(self):
+        dispatcher, token = self.dispatcher()
+        entered, complete = Event(), Event()
+
+        def relay(*args, **kwargs):
+            entered.set()
+            self.assertTrue(complete.wait(10))
+            return None
+
+        self.send.side_effect = relay
+        with ThreadPoolExecutor(1) as pool:
+            future = pool.submit(self.post, "send", self.packet(), client=dispatcher, csrf=token)
+            try:
+                self.assertTrue(entered.wait(10))
+                self.assertEqual(self.role("dispatcher", remove=True).status_code, 200)
+            finally:
+                complete.set()
+            self.assertEqual(future.result().json["status"], "sent")
+        record = self.rows("SELECT status, actor, attempt_at FROM hoppie_outbound")[0]
+        self.assertEqual((record["status"], record["actor"]), ("sent", "PAC0004"))
+        self.assertIsNotNone(record["attempt_at"])
+        self.send.assert_called_once()
 
     def test_parallel_refresh_tokens_share_only_the_signed_in_session(self):
         with self.client.session_transaction() as session:
