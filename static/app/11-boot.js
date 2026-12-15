@@ -34,7 +34,10 @@ function gcnm(a, b) {
   const v = pm ? "pilots" : careerRoute ? "career" : location.hash.slice(1);
   initialCoreNavigation = true;
   try {
-  if (!S.me && VIEWS.includes(v) && !PUBLIC_VIEWS.includes(v)) {  // a bookmark to a members' page: sign in, then go there
+  if (v === "apply" && !S.me && $("header [data-public-website]")) {
+    show("home");
+    loadHome().then(() => { if (!$("#view-home").hidden) $("#ap_name")?.focus(); });
+  } else if (!S.me && VIEWS.includes(v) && !PUBLIC_VIEWS.includes(v)) {  // a bookmark to a members' page: sign in, then go there
     show("home"); openSignIn(null, v);
   } else show(VIEWS.includes(v) && (S.me || PUBLIC_VIEWS.includes(v)) ? v : (S.me ? "dashboard" : "home"));
   } finally { initialCoreNavigation = false; }
@@ -105,6 +108,7 @@ $("#signinForm").onsubmit = async e => {
 };
 $("#signOutBtn").onclick = async () => {
   try { await api("/api/auth/logout", { method: "POST" }); } catch (e) { /* signed out anyway */ }
+  if ($("header [data-public-website]")) { location.replace("/"); return; }
   location.hash = ""; location.reload();
 };
 function openSetup(founderId) {

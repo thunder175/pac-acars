@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#49afae"/><stop offset=".65" stop-color="#ffdb99"/>
+    </linearGradient>
+    <linearGradient id="hull" x2="0" y2="1">
+      <stop stop-color="#fffaf0"/><stop offset=".6" stop-color="#fff5d9"/><stop offset="1" stop-color="#93bfc1"/>
+    </linearGradient>
+    <g id="engine">
+      <path fill="#083849" d="M-14 0 5-32h17L9 1Z"/>
+      <path fill="#428e94" d="M-35-10Q-23-19 16-17L19 17Q-23 19-35 8Z"/>
+      <path fill="#dcece0" d="M-34-10Q-18-19 16-17L15-4H-34Z"/>
+      <ellipse cx="17" rx="11" ry="17" fill="#113948" stroke="#fff0cc" stroke-width="3"/>
+      <ellipse cx="17" rx="3" ry="5" fill="#85bdb2"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h800v640H0z"/>
+  <circle cx="580" cy="242" r="161" fill="#ff794b"/>
+  <path fill="#ffe9b9" d="M0 112h235l-51-10-23-17-28-4-33 11-27-1-26 13H0Zm800 43H616l42-9 28-19 23 2 21 12 36-3 34 7ZM293 321h507v-23l-140-4-86 15-161-3Z"/>
+  <path fill="#ef9b68" d="M0 402 120 329l94 46 103-41 103 51 182-63 85 27 113-42v333H0Z"/>
+  <path fill="#558b8a" d="m0 393 48 15 137-66 88 54 93 17 99-50 59 29 143-61 45 25 88-5v289H0Z"/>
+  <path fill="#ffdb9d" d="m95 385 90-43-13 14 38 12-21-1-7 11-28-10Zm457-5 115-49-15 16 31 13-29-2-20 10-12-9Z"/>
+  <path fill="#246675" d="m0 360 164 88 82-13 56 17 92-30 116 29 137-55 153 18v226H0Z"/>
+  <path fill="#0f4c59" d="m0 426 229 64 188-33 135 15 248-92v260H0Z"/>
+  <path fill="#082f3c" d="m0 464 159 37 258-17 137 13 246-70v213H0Z"/>
+  <g transform="translate(413 259) rotate(-12)">
+    <path fill="#edf8df" opacity=".72" d="M-460 24h326l-326 8Zm0-20h260l-260 5Z"/>
+    <path fill="#226675" d="M-214-10-294-121h39l113 109Z"/>
+    <path fill="#fff3ce" d="m-269-76 18-26 13 22-6 9-7-12-9 12Z"/>
+    <path fill="#ff7444" d="m-252-71 17-29 18 29h-13l-5-9-5 9Z"/>
+    <path fill="#287280" d="M-7-12-142-113h32L103-13Z"/>
+    <path fill="#e8ebd1" d="M-142-113h32L103-13 52-22Z"/>
+    <use href="#engine" transform="translate(-40 -60) scale(.76)"/>
+    <path fill="url(#hull)" d="M-305-14Q-278-27-175-30H186q48 0 69 24 40 14 39 23-4 20-81 20H-72q-72 0-155-27Z"/>
+    <path fill="#095264" d="M-221 10H289q-16 28-91 28H-94q-53 0-127-28Z"/>
+    <path fill="#f47542" d="M-260-1 292 11l-2 4-490-6Z"/>
+    <path fill="#093446" d="m213-17 21 2 18 11-24-1-10-6h-6Zm-6 0v7h-12v-7Z"/>
+    <path fill="none" stroke="#7faaaa" stroke-width="2" d="M164-21h14V3h-14Zm-285 0h42v20h-42Z"/>
+    <text x="-46" y="-4" font-family="sans-serif" font-size="23" letter-spacing="3" font-weight="bold" fill="#0a5660">MERIDIAN</text>
+    <path fill="#aed3cc" d="m-216-13-131 39 42 4 118-30Zm178 25-187 127 39 1L98 16Z"/>
+    <path fill="#145765" d="m-225 127 40-3L98 16l-12 12-269 110-38-3Zm-122-101 42 4 118-30-124 37Z"/>
+    <path fill="#fff4d4" d="M-225 127-38 12h40Z"/>
+    <use href="#engine" transform="translate(4 73) scale(1.23)"/>
+  </g>
+</svg>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meridian Test Cargo · Virtual airline</title>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/routes.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="assets/art/mark.svg" alt="">Meridian <span>Test Cargo</span></a>
+  <nav><a href="flying/">How to join</a><a class="login" href="/static/index.html#dashboard">Pilot login ↗</a></nav>
+</header>
+<main>
+  <section class="intro">
+    <div class="copy">
+      <p class="label">Virtual cargo airline</p>
+      <h1>Fly the<br>freight<span>.</span></h1>
+      <p>Pick a route, load your aircraft and deliver cargo around the world in MSFS or X-Plane.</p>
+      <a class="button" href="/static/index.html#apply">Apply to fly <span>→</span></a>
+    </div>
+    <figure>
+      <img src="assets/art/crossing.svg" alt="A Meridian freighter climbing above mountain ridges at sunset">
+      <figcaption>
+        <div><small>Featured route</small><strong id="route" aria-live="polite">KCVG → PANC</strong></div>
+        <button aria-label="Next featured route" type="button" id="next">→</button>
+      </figcaption>
+    </figure>
+  </section>
+  <dl aria-label="Network statistics">
+    <div><dt>Active pilots</dt><dd><!--pac:pilots--></dd></div>
+    <div><dt>Routes</dt><dd><!--pac:routes--></dd></div>
+    <div><dt>Stations</dt><dd><!--pac:stations--></dd></div>
+    <div><dt>Flights flown</dt><dd><!--pac:flights--></dd></div>
+  </dl>
+</main>
+<footer>Meridian Test Cargo · Flight simulation only</footer>
+</body>
+</html>

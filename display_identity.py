@@ -87,6 +87,7 @@ class Package:
     urls: dict
     images: dict
     seasonal: dict
+    website: Path | None = None
 
 
 def _directory(path):
@@ -212,9 +213,18 @@ def _package(root, key):
         css += 'html[data-theme="dark"]{' + _palette(manifest.pop("darkPalette")) + "}"
     files = manifest.pop("assets", {})
     seasonal = manifest.pop("seasonal", {})
+    public = manifest.pop("publicWebsite", False)
     identity = _identity(manifest)
     urls, images, overrides = _artwork(folder, files, seasonal)
-    return Package(identity, css, urls, images, overrides)
+    website = None
+    if public is True:
+        from public_website import available
+
+        if available(folder / "website"):
+            website = folder / "website"
+    if public is not False and website is None:
+        logging.getLogger(__name__).warning("Public website unavailable. Keeping the application home page.")
+    return Package(identity, css, urls, images, overrides, website)
 
 
 def resolve(path: Path, static: Path):
@@ -281,6 +291,8 @@ def _render(source: str, identity: Identity, package=None) -> bytes:
         urls = package.urls
         header = header.replace('src="/static/pac-wordmark-white.png"', f'src="{urls["wordmark"]}"')
         header = header.replace('class="brand"', f'class="brand" data-logo="{urls["logo"]}"', 1)
+        if package.website:
+            header = header.replace('class="brand"', 'class="brand" data-public-website', 1)
         artwork = {slot: url for slot, url in urls.items() if slot not in _DEFAULT_FILES}
         if artwork:
             encoded = escape(json.dumps(artwork, sort_keys=True, separators=(",", ":")))
@@ -300,6 +312,7 @@ class Page:
     etag: str
     images: dict = field(default_factory=dict)
     seasonal: dict = field(default_factory=dict)
+    website: Path | None = None
 
     def for_date(self, today=None):
         if not self.seasonal:
@@ -320,7 +333,7 @@ def load_page(path: Path, static: Path):
         def snapshot(active):
             body = _render(source.decode("utf-8"), identity, active)
             key = sha256(source + str(identity.revision).encode() + body).hexdigest()
-            return Page(body, key, active.images if active else {})
+            return Page(body, key, active.images if active else {}, website=active.website if active else None)
 
         standard = snapshot(package)
         if not package or not package.seasonal:

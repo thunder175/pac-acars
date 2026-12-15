@@ -70,6 +70,11 @@ A minimal example of `theme.json` follows.
   artwork produces new immutable URLs. Versioned static links retain their original
   cache policy except for seasonal shell requests. Forward the asset path to Flask as well.
 
+## Optional public website
+
+Add `"publicWebsite": true` to enable an independent static site under the
+selected package. See [installation, entry URLs and script isolation](public-website.md).
+
 ## Artwork slots and seasonal overrides
 
 Place image files alongside `theme.json` in the selected package. Keep existing
