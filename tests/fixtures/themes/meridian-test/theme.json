@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "presentationApi": 1,
+  "revision": 1,
+  "id": "meridian-test",
+  "displayName": "Meridian Test Cargo",
+  "metaTitle": "Meridian Test Cargo · Flight Operations",
+  "palette": {
+    "--brand": "#005A59",
+    "--brand-wash": "#DAF5F2",
+    "--action": "#005887",
+    "--action-hover": "#003F62",
+    "--action-wash": "#DCEFFA",
+    "--nav-active": "#007069",
+    "--nav-active-bg": "#00706929",
+    "--nav-menu-active": "#005887",
+    "--nav-menu-wash": "#DCEFFA"
+  },
+  "darkPalette": {
+    "--brand": "#007A75",
+    "--brand-wash": "#123B39",
+    "--action": "#135C86",
+    "--action-hover": "#104A6B"
+  }
+}

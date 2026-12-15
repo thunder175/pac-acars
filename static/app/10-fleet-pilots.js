@@ -223,7 +223,7 @@ async function renderPilotPage(pid) {
   <article class="crew-card">
     <div class="crew-photo">
       <img src="${esc(p.photo || "/static/pilot-photo-default.svg")}" alt="Portrait of ${esc(p.name)}" class="${frameCls(p.flair)}">
-      <div class="profile-rank-block">${c.rank ? rankImg(c.rank) : `<img class="wm" src="/static/pac-wordmark-white.png" alt="">`}<span class="profile-rank-caption">${esc(c.rank || p.rank || "PAC pilot")}</span><span class="profile-pilot-id">${esc(p.pilot_id)}</span></div>
+      <div class="profile-rank-block">${c.rank ? rankImg(c.rank) : `<img class="wm" src="${esc(airlineBrand.wordmark)}" alt="">`}<span class="profile-rank-caption">${esc(c.rank || p.rank || "PAC pilot")}</span><span class="profile-pilot-id">${esc(p.pilot_id)}</span></div>
     </div>
     <div class="crew-main">
       <div class="crew-rank">${esc(c.rank)} · ${esc(p.pilot_id)}${d.staff ? ' · <span class="tag dark">Staff</span>' : ""}${d.status !== "Active" ? ` · <span class="status-pill off">${esc(d.status)}</span>` : ""}</div>
@@ -332,7 +332,7 @@ function liveryCard(l) {
       ? `<button class="btn small" type="button" data-liv-signin>Sign in to download</button>`
       : `<a class="btn small" href="${esc(l.download)}" download>Download${l.size ? " · " + fileSize(l.size) : ""}</a>`;
   return `<div class="liv-card" id="liv-${esc(l.id)}">
-    <img src="${esc(l.preview || a.thumb || a.photo || "/static/pac-logo.png")}" alt="${esc(l.title)} livery on the ${esc(a.name || l.type)}" loading="lazy">
+    <img src="${esc(l.preview || a.thumb || a.photo || airlineBrand.logo)}" alt="${esc(l.title)} livery on the ${esc(a.name || l.type)}" loading="lazy">
     <div class="liv-body">
       <div class="liv-title">${esc(l.title)}${l.registration ? ` <span class="liv-reg">${esc(l.registration)}</span>` : ""}</div>
       <div class="liv-by">Painted by ${by}</div>
@@ -465,7 +465,7 @@ function renderProfile() {
   <article class="crew-card">
     <div class="crew-photo">
       <img src="${esc(p.photo)}" alt="Portrait of ${esc(displayName(p))}" class="${frameCls(p.flair)}">
-      <div class="profile-rank-block">${S.career?.rank ? rankImg(S.career.rank) : `<img class="wm" src="/static/pac-wordmark-white.png" alt="">`}<span class="profile-rank-caption">${esc(S.career?.rank || p.rank || "PAC pilot")}</span><span class="profile-pilot-id">${esc(p.pilot_id)}</span></div>
+      <div class="profile-rank-block">${S.career?.rank ? rankImg(S.career.rank) : `<img class="wm" src="${esc(airlineBrand.wordmark)}" alt="">`}<span class="profile-rank-caption">${esc(S.career?.rank || p.rank || "PAC pilot")}</span><span class="profile-pilot-id">${esc(p.pilot_id)}</span></div>
     </div>
     <div class="crew-main">
       <div class="crew-rank">${esc(p.rank)} · ${esc(p.pilot_id)}</div>

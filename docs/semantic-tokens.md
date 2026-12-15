@@ -53,6 +53,7 @@ delivery and advisory states. Component-specific dark styles retain precedence.
   Refresh version keys for changed immutable stylesheets. Exercise Classic and
   Loadsheet in light, dark and automatic modes on desktop and mobile.
   Run `python tools/run_tests.py semantic_tokens_browser` with Chromium installed.
+  See [theme packages](theme-packages.md) for the deployment allowlist.
   The [synthetic palette](../tests/test_semantic_tokens_browser.py) exists only
   in that test. Compare rendered indicators and keyboard focus as well as
   checking the default screenshots.

@@ -1884,6 +1884,19 @@ if _display_page is not None:
     # Only an opted-in installation needs to override Flask's existing static file handler.
     app.add_url_rule("/static/index.html", view_func=index)
 
+    if _display_page.images:
+        @app.get("/theme-assets/<digest>.png")
+        def theme_asset(digest):
+            # Serve only the sanitized startup snapshot, never a requested filesystem path.
+            image = _display_page.images.get(digest)
+            if image is None:
+                return Response(status=404)
+            response = send_file(BytesIO(image), mimetype="image/png", etag=digest,
+                                 conditional=True, max_age=31536000)
+            response.cache_control.immutable = True
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            return response
+
 
 @app.get("/static/app.js")
 def app_js():
