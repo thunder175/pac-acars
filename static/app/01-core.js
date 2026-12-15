@@ -184,7 +184,7 @@ async function renderDiscordLink() {
       <button class="btn ghost small" type="button" id="dcUnlink">Unlink</button>`
     : `<button class="btn ghost small" type="button" id="dcLink">Link my Discord account</button>`}
     <p class="muted" style="margin:4px 0 0;font-size:13px" id="dcMsg">${d.linked ? "The PAC Operations bot gives you your rank role and shows your PAC card with /pilot."
-      : `Get your rank role and your own /pilot card in the PAC Discord${d.invite ? ` (<a href="${esc(d.invite)}" target="_blank" rel="noopener" style="color:var(--red)">join here</a>)` : ""}.`}</p>`;
+      : `Get your rank role and your own /pilot card in the PAC Discord${d.invite ? ` (<a href="${esc(d.invite)}" target="_blank" rel="noopener" style="color:var(--interaction)">join here</a>)` : ""}.`}</p>`;
   if ($("#dcLink")) $("#dcLink").onclick = async () => {
     try { const r = await api("/api/discord/code", { method: "POST" });
       $("#dcMsg").innerHTML = `In the PAC Discord, type <code class="si-code">/link ${esc(r.code)}</code> within ${r.minutes} minutes.`; }

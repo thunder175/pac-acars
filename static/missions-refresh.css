@@ -3,7 +3,7 @@
 #view-missions .mb-heading h1{margin-bottom:3px}
 #view-missions .mb-heading p{margin-top:3px}
 #view-missions .pilot-strip{margin-bottom:10px}
-#view-missions .mb-choice-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--white);border:1px solid var(--line);border-left:4px solid var(--red);padding:12px 16px;margin:8px 0 14px}
+#view-missions .mb-choice-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--white);border:1px solid var(--line);border-left:4px solid var(--selection);padding:12px 16px;margin:8px 0 14px}
 #view-missions .mb-choice-bar[hidden]{display:none}
 #view-missions .mb-choice-bar>div:first-child{display:flex;flex-direction:column;gap:2px}
 #view-missions .mb-choice-bar strong{font-size:16px}
@@ -22,7 +22,7 @@
 #view-missions .mb-status b{font-size:13px;color:var(--ink)}
 #view-missions .mb-status small{font-size:11px;color:var(--steel)}
 #view-missions .mb-card-bottom{padding-top:10px;padding-bottom:10px}
-html[data-theme="dark"] #view-missions .mb-choice-actions .btn[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+html[data-theme="dark"] #view-missions .mb-choice-actions .btn[aria-pressed="true"]{background:var(--selection);border-color:var(--selection);color:#fff}
 @media(max-width:650px){#view-missions .mb-choice-actions{width:100%}#view-missions .mb-choice-actions .btn{flex:1}#view-missions .mb-card:hover{transform:none}}
 @media(prefers-reduced-motion:reduce){#view-missions .mb-card{transition:none}}
 /* which recommended types have an aircraft at the departure, and where the nearest one is */

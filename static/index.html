@@ -37,19 +37,19 @@
   })();
 </script>
 <link rel="stylesheet" href="/static/app.css?v=20261211heritage">
-<link rel="stylesheet" href="/static/theme-loadsheet.css?v=home-20261110">
-<link rel="stylesheet" href="/static/usability.css?v=20261021">
-<link rel="stylesheet" href="/static/navigation.css?v=20261119badges1">
+<link rel="stylesheet" href="/static/theme-loadsheet.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/usability.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/navigation.css?v=20261215tokens">
 <link rel="stylesheet" href="/static/problem-reports.css?v=20261021">
 <link rel="stylesheet" href="/static/profile-panel.css?v=20261021">
 <link rel="stylesheet" href="/static/home-board.css?v=20261021">
-<link rel="stylesheet" href="/static/home-layout.css?v=20261130">
-<link rel="stylesheet" href="/static/mission-accents.css?v=20261022">
-<link rel="stylesheet" href="/static/pilot-experience.css?v=20261022">
-<link rel="stylesheet" href="/static/flight-planning.css?v=20261206load1">
-<link rel="stylesheet" href="/static/interline.css?v=20261202il2">
-<link rel="stylesheet" href="/static/missions-refresh.css?v=20261201">
-<link rel="stylesheet" href="/static/group-flight.css?v=20261103b">
+<link rel="stylesheet" href="/static/home-layout.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/mission-accents.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/pilot-experience.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/flight-planning.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/interline.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/missions-refresh.css?v=20261215tokens">
+<link rel="stylesheet" href="/static/group-flight.css?v=20261215tokens">
 <link rel="stylesheet" href="/static/hoppie-center.css?v=1">
 </head>
 <body>
@@ -206,11 +206,11 @@
     <p class="muted" id="signinWhy" style="margin:0;font-size:14px">Pilots sign in with their PAC pilot ID.</p>
     <div class="field"><label for="si_id">Pilot ID</label><input id="si_id" name="pilot_id" autocomplete="username" placeholder="PAC0123" required style="text-transform:uppercase"></div>
     <div class="field"><label for="si_pw">Password</label><input id="si_pw" name="password" type="password" autocomplete="current-password" required></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="si_keep" checked style="accent-color:var(--red)"> Keep me signed in on this computer</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="si_keep" checked style="accent-color:var(--selection)"> Keep me signed in on this computer</label>
     <div class="auth-err" id="signinErr" role="alert"></div>
     <button class="btn" type="submit">Sign in</button>
     <a class="btn ghost" href="/badge-login" style="text-decoration:none">🪪 Tap your badge</a>
-    <p class="muted" style="margin:0;font-size:13px">Forgot your password? Ask PAC staff for a sign-in link. Not a PAC pilot yet? <a href="#apply" onclick="document.getElementById('signinDlg').close();show('home');setTimeout(()=>document.getElementById('apply')?.scrollIntoView({behavior:'smooth'}),300);return false" style="color:var(--red)">Apply to fly</a>.</p>
+    <p class="muted" style="margin:0;font-size:13px">Forgot your password? Ask PAC staff for a sign-in link. Not a PAC pilot yet? <a href="#apply" onclick="document.getElementById('signinDlg').close();show('home');setTimeout(()=>document.getElementById('apply')?.scrollIntoView({behavior:'smooth'}),300);return false" style="color:var(--interaction)">Apply to fly</a>.</p>
   </form>
 </dialog>
 
@@ -256,12 +256,12 @@
 <dialog id="settingsDlg">
   <div class="dlg-head"><h2>Settings</h2><button data-close aria-label="Close">×</button></div>
   <form class="dlg-body" id="settingsForm" method="dialog">
-    <p class="muted" style="margin:0;font-size:13px">Your photo, bio and type ratings are on your <a href="#profile" onclick="document.getElementById('settingsDlg').close();show('profile');return false" style="color:var(--red)">profile page</a>. You can edit your name on your profile. Your pilot ID is assigned by staff.</p>
+    <p class="muted" style="margin:0;font-size:13px">Your photo, bio and type ratings are on your <a href="#profile" onclick="document.getElementById('settingsDlg').close();show('profile');return false" style="color:var(--interaction)">profile page</a>. You can edit your name on your profile. Your pilot ID is assigned by staff.</p>
     <div class="grid2">
       <div class="field"><label for="s_sbu">SimBrief username</label><input id="s_sbu" name="simbrief_username" autocomplete="off"></div>
       <div class="field"><label for="s_sbi">or SimBrief pilot ID</label><input id="s_sbi" name="simbrief_userid" inputmode="numeric"></div>
     </div>
-    <label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer"><input type="checkbox" id="s_repo" name="allow_ground_reposition" style="margin-top:4px;accent-color:var(--red)">
+    <label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer"><input type="checkbox" id="s_repo" name="allow_ground_reposition" style="margin-top:4px;accent-color:var(--selection)">
       <span><b>Allow ground repositioning</b><br><span class="muted" style="font-size:13px">GSX or slew moves on the ground (gate to runway, runway to stand) are logged but not penalized. Turn off to score them as position jumps. Moves in the air are always penalized.</span></span></label>
     <div class="grid2">
       <div class="field"><label for="s_vat">VATSIM CID (optional)</label><input id="s_vat" name="vatsim_cid" inputmode="numeric" autocomplete="off"></div>

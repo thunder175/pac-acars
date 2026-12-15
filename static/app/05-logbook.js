@@ -47,7 +47,7 @@ function showReveal(u) {
       <h2>${esc(r.to)}</h2><p>Congratulations, ${esc(displayName(S.profile || {}))}. You've been promoted from ${esc(r.from)}.</p>
       ${r.unlocks?.length ? `<p>Now unlocked: <b>${r.unlocks.map(a => esc(S.fleet[a]?.name || a)).join(", ")}</b></p>` : ""}` : `<div class="reveal-kicker">NEW ${u.badges.length === 1 ? "AWARD" : "AWARDS"}</div>`}
     ${(u.badges || []).length ? `<div class="reveal-badges">${u.badges.map((b, i) => `<div class="reveal-badge" style="animation-delay:${(r ? .9 : .2) + i * .18}s"><i>PAC</i><b>${esc(b.name)}</b><small>${esc(b.description)}</small></div>`).join("")}</div>` : ""}
-    <button class="btn" style="margin-top:14px;background:#fff;color:var(--red);border-color:#fff" type="button">Continue</button></div>`;
+    <button class="btn" style="margin-top:14px;background:#fff;color:var(--action);border-color:#fff" type="button">Continue</button></div>`;
   document.body.appendChild(el);
   const close = () => el.remove();
   el.querySelector("button").onclick = close; el.querySelector("button").focus();
@@ -168,7 +168,7 @@ function mxItems(items, staff = false) {
   return `<div class="mx-list">${items.map(i => `<div class="mx-item ${i.status === "cleared" ? "cleared" : i.severity}">
     <span class="ata">ATA ${String(i.ata).padStart(2, "0")}</span>
     <span><b>${esc(i.description)}</b><br><small class="muted">${esc(i.ata_name || "")} · ${i.reg} · ${i.flight ? esc(i.flight) + " · " : ""}${when(i.time)}${i.status === "cleared" ? ` · cleared ${when(i.cleared_time)}: ${esc(i.note || "")}` :
-      i.severity === "grounding" ? " · <b style='color:var(--red)'>Grounding</b>" : ` · deferred cat ${i.category}, due ${when(i.due)}${i.overdue ? " · <b style='color:var(--red)'>OVERDUE</b>" : ""}`}</small></span>
+      i.severity === "grounding" ? " · <b style='color:var(--maintenance-grounded)'>Grounding</b>" : ` · deferred cat ${i.category}, due ${when(i.due)}${i.overdue ? " · <b style='color:var(--warning)'>OVERDUE</b>" : ""}`}</small></span>
     ${staff && i.status !== "cleared" ? `<span class="row" style="flex-wrap:nowrap"><input data-mxnote="${i.id}" placeholder="Rectification" style="border:1px solid var(--line);border-radius:3px;padding:6px 8px;width:170px">
       <button class="btn small" type="button" data-mxclear="${i.id}">Clear</button>
       ${i.severity === "grounding" ? `<button class="btn ghost small" type="button" data-mxdefer="${i.id}">Defer</button>` : `<button class="btn ghost small" type="button" data-mxground="${i.id}">Ground</button>`}</span>` : "<span></span>"}
