@@ -7,7 +7,7 @@ import sys
 import tempfile
 from threading import Thread
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from werkzeug.serving import make_server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,7 +74,7 @@ def visit(browser, url, pilot):
     page.set_viewport_size({"width": 1440, "height": 960})
     page.wait_for_url("**/website/flying/")
     page.get_by_text("Apply to fly").click()
-    page.wait_for_function("document.activeElement.id === 'ap_name'")
+    expect(page.locator("#ap_name")).to_be_focused(timeout=12000)
     page.locator("#ap_name").fill("Example Applicant")
     page.locator("#ap_email").fill("applicant@example.com")
     page.locator('#applyForm input[name=agree]').check()
