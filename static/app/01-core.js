@@ -9,8 +9,12 @@ const airlineBrand = (() => {
   const link = document.querySelector("header a.brand[data-logo]");
   if (!link) return {name:"Pagani Air Cargo", shortName:"PAC", logo:"/static/pac-logo.png", wordmark:"/static/pac-wordmark-white.png"};
   const image = link.querySelector("img");
-  return {name:image.alt, shortName:image.alt, logo:link.dataset.logo, wordmark:image.getAttribute("src")};
+  return {name:image.alt, shortName:image.alt, logo:link.dataset.logo, wordmark:image.getAttribute("src"),
+          artwork:JSON.parse(link.dataset.artwork || "{}")};
 })();
+// The shell only publishes approved slot names and content-addressed URLs.
+const themeArtwork = airlineBrand.artwork || {};
+const fleetArtwork = (code, fallback) => themeArtwork["fleet-" + code] || fallback;
 // a PAC air waybill number opens its public tracking page (pac-va.com/track/901-10000123)
 const trackAwb = a => /^\d{3}-\d{8}$/.test(a || "") ? `<a class="mono awb-track" href="/track/${a}" target="_blank" rel="noopener" title="Open the public tracking page">${esc(a)}</a>` : esc(a);
 const fmt = n => n == null || isNaN(n) ? "–" : Math.round(n).toLocaleString("en-US");

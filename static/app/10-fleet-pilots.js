@@ -63,14 +63,14 @@ function renderFleet() {
     </div>
   </div>
   ${aogBoard()}
-  <nav class="fleet-jump" aria-label="Jump to aircraft">${codes.map(k => `<a href="#ac-${k}" data-jump="${k}"><img src="${esc(displayPhoto(S.fleet[k].thumb || S.fleet[k].photo, 400))}" alt="" loading="lazy"><span>${esc(S.fleet[k].icao)}${S.fleet[k].sim === "X-Plane" ? ' <span class="tag dark" style="font-size:10px;padding:1px 5px">XP</span>' : ""}<small>${esc(S.fleet[k].name)}</small></span></a>`).join("")}</nav>
+  <nav class="fleet-jump" aria-label="Jump to aircraft">${codes.map(k => `<a href="#ac-${k}" data-jump="${k}"><img src="${esc(displayPhoto(fleetArtwork(k, S.fleet[k].thumb || S.fleet[k].photo), 400))}" alt="" loading="lazy"><span>${esc(S.fleet[k].icao)}${S.fleet[k].sim === "X-Plane" ? ' <span class="tag dark" style="font-size:10px;padding:1px 5px">XP</span>' : ""}<small>${esc(S.fleet[k].name)}</small></span></a>`).join("")}</nav>
   ${codes.map((k, i) => (i === 0 || divOf(k) !== divOf(codes[i - 1]) ? divisionHead(divOf(k)) : "") + fleetSheet(k)).join("") || `<p class="muted">No aircraft in that division for this simulator.</p>`}
   ${fleetCodes(true).some(k => S.fleet[k].retired) ? `<p class="muted" style="font-size:14px">Retired from the fleet: ${fleetCodes(true).filter(k => S.fleet[k].retired).map(k => esc(S.fleet[k].name)).join(", ")}. Past flights on these types stay in the logbook.</p>` : ""}`;
   document.querySelectorAll("#fleetRoot [data-af]").forEach(b => { b.onclick = () => openAirframe(b.dataset.af); b.onkeydown = e => { if (e.key === "Enter") openAirframe(b.dataset.af); }; });
   document.querySelectorAll("[data-fsim]").forEach(b => b.onclick = () => { S.fleetSim = b.dataset.fsim; renderFleet(); });
   document.querySelectorAll("[data-fdiv]").forEach(b => b.onclick = () => { S.fleetDiv = b.dataset.fdiv; renderFleet(); });
   document.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => { e.preventDefault(); $("#ac-" + a.dataset.jump).scrollIntoView({ behavior: "smooth" }); });
-  document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => { const a = S.fleet[b.dataset.zoom]; $("#photoBig").src = a.photo; $("#photoBig").alt = a.name; $("#photoCap").textContent = `${a.name}${a.registrations?.length ? " · " + a.registrations.join(", ") : ""}`; $("#photoDlg").showModal(); });
+  document.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => { const a = S.fleet[b.dataset.zoom]; $("#photoBig").src = fleetArtwork(b.dataset.zoom, a.photo); $("#photoBig").alt = a.name; $("#photoCap").textContent = `${a.name}${a.registrations?.length ? " · " + a.registrations.join(", ") : ""}`; $("#photoDlg").showModal(); });
   document.querySelectorAll("[data-routes]").forEach(b => b.onclick = () => { S.board = "network"; S.acFilter = b.dataset.routes; S.region = "All"; S.netSearch = ""; S.selected = null; show("missions"); });
   document.querySelectorAll("[data-charter]").forEach(b => b.onclick = () => {
     S.charterSpec = { ...(S.charterSpec || { origin: "", destination: "", payload_lbs: "", cargo: "General cargo", priority: "Standard", flight_number: "", _o: null, _d: null }), aircraft: b.dataset.charter };
@@ -88,7 +88,7 @@ function fleetSheet(k) {
   const a = S.fleet[k], st = S.fleetStats?.[k] || {}, editing = S.editingAc === k;
   return `<article class="ac-sheet" id="ac-${k}">
     <div class="ac-top">
-      <button class="ac-photo" data-zoom="${k}" aria-label="Enlarge photo of the ${esc(a.name)}"><img src="${esc(displayPhoto(a.photo))}" alt="Pagani Air Cargo ${esc(a.name)}" loading="lazy"><span class="code">${esc(a.icao)}</span></button>
+      <button class="ac-photo" data-zoom="${k}" aria-label="Enlarge photo of the ${esc(a.name)}"><img src="${esc(displayPhoto(fleetArtwork(k, a.photo)))}" alt="${themeArtwork["fleet-" + k] ? esc(airlineBrand.name) : "Pagani Air Cargo"} ${esc(a.name)}" loading="lazy"><span class="code">${esc(a.icao)}</span></button>
       <div class="ac-info">
         <div class="ac-div">${esc(a.division || "PAC")} · ${esc(a.sim || "MSFS")}</div>
         <h2 class="ac-name">${esc(a.name)}</h2>
@@ -332,7 +332,7 @@ function liveryCard(l) {
       ? `<button class="btn small" type="button" data-liv-signin>Sign in to download</button>`
       : `<a class="btn small" href="${esc(l.download)}" download>Download${l.size ? " · " + fileSize(l.size) : ""}</a>`;
   return `<div class="liv-card" id="liv-${esc(l.id)}">
-    <img src="${esc(l.preview || a.thumb || a.photo || airlineBrand.logo)}" alt="${esc(l.title)} livery on the ${esc(a.name || l.type)}" loading="lazy">
+    <img src="${esc(l.preview || fleetArtwork(l.type, a.thumb || a.photo) || airlineBrand.logo)}" alt="${esc(l.title)} livery on the ${esc(a.name || l.type)}" loading="lazy">
     <div class="liv-body">
       <div class="liv-title">${esc(l.title)}${l.registration ? ` <span class="liv-reg">${esc(l.registration)}</span>` : ""}</div>
       <div class="liv-by">Painted by ${by}</div>

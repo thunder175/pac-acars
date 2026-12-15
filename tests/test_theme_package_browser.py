@@ -1,10 +1,12 @@
 """Exercise deployment-selected branding through the real Flask application and Chromium."""
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import shutil
 import sys
 import tempfile
 from threading import Thread
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
@@ -12,7 +14,7 @@ from werkzeug.serving import make_server
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from test_display_identity import check_entries
-from test_theme_packages import install
+from test_theme_packages import add_artwork, install
 from test_training_board import QuietRequests, register_pilot
 
 
@@ -63,8 +65,57 @@ def visit(browser, url, design, entry):
         context.close()
 
 
+def visit_calendar(browser, url, client, snapshot):
+    """Keep the same browser cache and Flask process through both month changes."""
+    context = browser.new_context(base_url=url, service_workers="block")
+    try:
+        context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(url + "/") else r.abort())
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('pac-consent', '1')")
+        results = []
+        previous = None
+        with patch("display_identity.datetime") as clock:
+            for year, month, day in [(2026, 11, 30), (2026, 12, 1), (2027, 1, 1)]:
+                now = datetime(year, month, day, tzinfo=timezone.utc)
+                clock.now.return_value = now
+                for entry in ("/", "/static/index.html", "/static/index.html?v=1"):
+                    headers = {"If-None-Match": previous} if previous else {}
+                    response = client.get(entry, headers=headers)
+                    assert response.status_code == 200 and response.data == snapshot.for_date(now).body
+                    assert response.cache_control.no_cache
+                    etag = response.headers["ETag"]
+                    assert client.get(entry, headers={"If-None-Match": etag}).status_code == 304
+                previous = etag
+                page.goto("/")
+                page.wait_for_selector("#homeRoot .hero img.bg")
+                values = page.evaluate("""async () => {
+                    const hero = document.querySelector('.hero img.bg');
+                    await hero.decode();
+                    return [hero.currentSrc, document.querySelector('header .brand img').src,
+                            document.querySelector('link[rel=icon]').href, hero.srcset];
+                }""")
+                assert all(src.startswith(url + '/theme-assets/') for src in values[:3])
+                assert not values[3]
+                results.append(values)
+            assert results[0] == results[2]
+            assert all(results[0][i] != results[1][i] for i in (0, 1))
+            assert results[0][2] == results[1][2]  # missing December icon
+            assert client.get(results[1][0]).status_code == 200
+            page.evaluate("show('fleet')")
+            photo = page.locator('[data-zoom="B77F"] img')
+            photo.wait_for()
+            src = photo.get_attribute("src")
+            assert src.startswith("/theme-assets/")
+            assert page.locator('[data-jump="B77F"] img').get_attribute("src") == src
+            photo.click()
+            assert page.locator("#photoBig").get_attribute("src") == src
+    finally:
+        context.close()
+
+
 def exercise(data):
-    _, folder = install(data)
+    selector, folder = install(data)
+    import display_identity
     import app
 
     register_pilot(app)
@@ -75,7 +126,9 @@ def exercise(data):
     assert client.get("/theme-assets/unknown.png").status_code == 404
     assert client.get("/static/favicon.png").data == (ROOT / "static/favicon.png").read_bytes()
     # The worker must never re-open an asset on behalf of a request.
-    (folder / "logo.png").unlink()
+    add_artwork(folder)
+    seasonal = display_identity.load_page(selector, ROOT / "static")
+    (folder / "Company Mark.PNG").unlink()
     for digest, data in app._display_page.images.items():
         path = f"/theme-assets/{digest}.png"
         r = client.get(path)
@@ -90,6 +143,8 @@ def exercise(data):
             url = f"http://127.0.0.1:{server.server_port}"
             visit(browser, url, "classic", "/")
             visit(browser, url, "loadsheet", "/static/index.html")
+            app._display_page = seasonal
+            visit_calendar(browser, url, client, seasonal)
             browser.close()
     finally:
         server.shutdown()

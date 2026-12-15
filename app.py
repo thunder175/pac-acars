@@ -1806,7 +1806,10 @@ STAGING = __import__("site_mode").staging()
 
 @app.after_request
 def no_stale_app_files(resp):
-    if request.path in ("/static/app.js", "/static/app.css") and resp.status_code == 200:
+    if request.endpoint == "index" and _display_page and _display_page.seasonal:
+        # Even versioned shell requests must revalidate at a month boundary.
+        resp.headers["Cache-Control"] = "no-cache"
+    elif request.path in ("/static/app.js", "/static/app.css") and resp.status_code == 200:
         resp.headers["Cache-Control"] = "no-cache"  # revalidate these entry files when the page loads
     elif request.path.startswith("/static/") and request.args.get("v") and resp.status_code == 200:
         # Other versioned static assets keep their long lifetime; app.js and app.css revalidate above.
@@ -1875,8 +1878,9 @@ if os.path.lexists(DISPLAY_IDENTITY_PATH):
 @app.get("/")
 def index():
     if _display_page is not None:
-        return send_file(BytesIO(_display_page.body), download_name="index.html", mimetype="text/html",
-                         etag=_display_page.etag, conditional=True)
+        page = _display_page.for_date()
+        return send_file(BytesIO(page.body), download_name="index.html", mimetype="text/html",
+                         etag=page.etag, conditional=True)
     return send_from_directory(app.static_folder, "index.html")
 
 
