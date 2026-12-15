@@ -1806,7 +1806,9 @@ STAGING = __import__("site_mode").staging()
 
 @app.after_request
 def no_stale_app_files(resp):
-    if request.endpoint == "index" and _display_page and _display_page.seasonal:
+    if request.endpoint == "index" and _display_page and _display_page.website:
+        resp.headers["Cache-Control"] = "private, no-store"
+    elif request.endpoint == "index" and _display_page and _display_page.seasonal:
         # Even versioned shell requests must revalidate at a month boundary.
         resp.headers["Cache-Control"] = "no-cache"
     elif request.path in ("/static/app.js", "/static/app.css") and resp.status_code == 200:
@@ -1878,6 +1880,9 @@ if os.path.lexists(DISPLAY_IDENTITY_PATH):
 @app.get("/")
 def index():
     if _display_page is not None:
+        if (_display_page.website and request.path == "/" and not request.query_string
+                and not auth.current() and not auth.setup_needed()):
+            return public_website.entry()
         page = _display_page.for_date()
         return send_file(BytesIO(page.body), download_name="index.html", mimetype="text/html",
                          etag=page.etag, conditional=True)
@@ -1887,6 +1892,18 @@ def index():
 if _display_page is not None:
     # Only an opted-in installation needs to override Flask's existing static file handler.
     app.add_url_rule("/static/index.html", view_func=index)
+
+    if _display_page.website:
+        import public_website
+
+        def _public_totals():
+            with db() as con:
+                return va.home_totals(con)
+
+        @app.get("/website/", defaults={"name": ""})
+        @app.get("/website/<path:name>")
+        def public_site(name):
+            return public_website.serve(_display_page.website, name, _public_totals)
 
     if _display_page.images:
         @app.get("/theme-assets/<digest>.png")

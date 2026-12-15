@@ -3258,19 +3258,25 @@ def public_roster():
                     "callsign": C["settings"]().get("filing_icao") or "PGI"})
 
 
+def home_totals(con):
+    """Public numeric totals shared by the website and the existing home response."""
+    tot = dict(con.execute("""SELECT COUNT(*) flights, COALESCE(SUM(block_min),0)/60.0 hours,
+        COALESCE(SUM(CASE WHEN status!='Failed' THEN payload_lbs ELSE 0 END),0) cargo, COALESCE(SUM(distance_nm),0) distance
+        FROM pireps WHERE demo=0 AND review_status='Accepted'""").fetchone())
+    pilots = con.execute("SELECT COUNT(*) FROM pilots WHERE status='Active'").fetchone()[0]
+    stations = {r["origin"]["icao"] for r in C["ROUTES"].values()} | {r["destination"]["icao"] for r in C["ROUTES"].values()}
+    return {**tot, "hours": round(tot["hours"], 1), "pilots": pilots,
+            "routes": len(C["ROUTES"]), "stations": len(stations)}
+
+
 @bp.get("/api/va/home")
 def va_home():
     with C["db"]() as con:
-        tot = dict(con.execute("""SELECT COUNT(*) flights, COALESCE(SUM(block_min),0)/60.0 hours,
-            COALESCE(SUM(CASE WHEN status!='Failed' THEN payload_lbs ELSE 0 END),0) cargo, COALESCE(SUM(distance_nm),0) distance
-            FROM pireps WHERE demo=0 AND review_status='Accepted'""").fetchone())
-        pilots = con.execute("SELECT COUNT(*) FROM pilots WHERE status='Active'").fetchone()[0]
+        totals = home_totals(con)
         recent = [dict(r) for r in con.execute(
             """SELECT p.flight_number, p.dep, p.arr, p.aircraft, p.landing_rate, p.filed_at, p.grade, r.name FROM pireps p
                LEFT JOIN pilots r ON r.id=p.pilot_id WHERE p.demo=0 AND p.review_status='Accepted' ORDER BY p.filed_at DESC LIMIT 6""")]
-    stations = {r["origin"]["icao"] for r in C["ROUTES"].values()} | {r["destination"]["icao"] for r in C["ROUTES"].values()}
-    return jsonify({"site": site(), "totals": {**tot, "hours": round(tot["hours"], 1), "pilots": pilots,
-                                                 "routes": len(C["ROUTES"]), "stations": len(stations), "airframes": len(airframes())},
+    return jsonify({"site": site(), "totals": {**totals, "airframes": len(airframes())},
                     "network_logos": network_logos(),
                     "recent": recent, "events": active_events(), "featured": featured_routes(), "founder": C["load_profile"](C["settings"]().get("pilot_id") or "PAC0001")})
 
