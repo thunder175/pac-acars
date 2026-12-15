@@ -10,7 +10,7 @@ When a PAC flight into Anchorage is accepted, the village freight it carried is 
 own pilots and ACARS, and marks them delivered; PAC reads the status back. Interline is only a bridge: no shared
 pilots, database or ACARS.
 
-Off until staff paste the Bridge address and PAC's member key (Staff › Site and rules › Interline Bridge) and
+Off until staff paste the Bridge address and PAC's member key (Staff › Integrations › Interline Bridge) and
 switch it on. A background check runs every few minutes; staff can also press "Sync now".
 """
 from __future__ import annotations
@@ -434,7 +434,7 @@ def staff_bridge_save():
         if b["enabled"] and not ((s.get("bridge_url") or "").strip() and (s.get("bridge_key") or "").strip()):
             return jsonify({"error": "Paste the Bridge address and PAC's member key first."}), 400
         s["bridge_enabled"] = bool(b["enabled"])
-    C["save_settings"](s)
+    C["save_settings"]({k: v for k, v in s.items() if k in ("bridge_url", "bridge_key", "bridge_enabled")})
     return jsonify(_staff_view())
 
 

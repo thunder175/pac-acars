@@ -1,6 +1,6 @@
 """Conflict zones: airspace a US cargo carrier like PAC wouldn't fly into or over.
 
-Two levels, set per zone by staff (Staff > Site and rules > Conflict zones):
+Two levels, set per zone by staff (Staff > Operations > Conflict zones):
   restricted  the flight stays visible and bookable, but it isn't authorized: a flight that departs from, lands in or
               is planned to a restricted country is rejected automatically (no pay, points or hours). A flight whose
               track crosses a restricted country is flagged for staff review instead, because the outlines are

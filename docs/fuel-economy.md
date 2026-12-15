@@ -2,7 +2,7 @@
 
 ## Administration
 
-New sites and upgrades from before v1.0 start in **Manual**. Upgrades from v1.0 or v1.1 keep the saved mode. No subscription, API key or connection is required for deployment. The existing **Staff → Settings → Site and rules → Economics** field and **Fuel economy** edit the same manual price. Leave it set to a workable fallback.
+New sites and upgrades from before v1.0 start in **Manual**. Upgrades from v1.0 or v1.1 keep the saved mode. No subscription, API key or connection is required for deployment. Edit the manual price only under **Staff → Economics → Fuel economy**. Keep a workable fallback.
 
 | Mode | PAC price in USD per US gallon |
 |---|---|
@@ -16,7 +16,7 @@ New sites and upgrades from before v1.0 start in **Manual**. Upgrades from v1.0 
 **Downgrade.** Before starting older code, save ordinary Manual, confirm the fallback rate, let outstanding quotes expire and back up the settings and logbook together. Older releases do not recognize `manual_regional`. Keep the current backup and reselect the desired mode after returning to this build.
 
 1. For indexed pricing, [register for a free EIA key](https://www.eia.gov/opendata/register.php). Set `EIA_API_KEY` in the environment of the PAC **website** process only. For systemd use a restricted, untracked service environment file referenced by a `pac.service` drop-in. An empty example is `EIA_API_KEY=`. Reload systemd after unit changes and restart PAC. Keep staging and production credentials separate. Never put the key in PAC settings, the desktop client, logs, screenshots or the release package.
-2. Open **Staff → Settings → Fuel economy** as a full staff member. Confirm the credential status, select a mode, edit the manual price, worldwide premium and regional fields, then **Save settings**. Regional rows preview the saved regional calculation before airport rules. Check **Price lookup** for the actual saved rate at a departure.
+2. Open **Staff → Economics → Fuel economy** as a full staff member. Confirm the credential status, select a mode, edit the manual price, worldwide premium and regional fields, then **Save settings**. Regional rows preview the saved regional calculation before airport rules. Check **Price lookup** for the actual saved rate at a departure.
 3. Use **Refresh market data** after enabling an indexed mode. The automatic watcher also checks each minute for a due refresh. Check the observation date, freshness and sync result. A successful sync can return the same daily value or a correction. A missing credential causes no HTTP request.
 4. To adjust one station, enter its PAC airport identifier, choose adjustment or fixed price and **Save airport rule**. **Edit** loads a rule into the form. **Remove** restores inheritance. Rules stay saved when switching modes. To stop market use immediately, save Manual.
 
@@ -55,7 +55,7 @@ Regional multipliers and premiums model differences in wholesale prices. The air
 1. Select **Persistent airport variance** to give each mapped airport a stable percentage between −10% and +20% by default. The same seed and bounds reproduce the same characteristics when the benchmark moves or PAC restarts.
 2. Select **Temporary fluctuations** to add a local change between −5% and +5% by default. Seven-day periods begin Monday at 00:00 UTC. Other lengths from 1 to 365 whole days count from 5 January 1970 at 00:00 UTC. A pricing calculation keeps its starting period until it finishes.
 3. Enter percentages as numbers, for example `5` for 5%. Each bound must lie between −100 and +100. The minimum must be at or below the maximum and the enabled minima must sum to more than −100%. **Use CPX bounds** stages −25% and +62.5% for the persistent component only. This illustrates the approximate outer limits of the legacy CPX model. PAC uses its own distribution. The button leaves both switches and the saved policy unchanged.
-4. Choose **Preview price distribution** to test the form against all PAC airports and the cached benchmark. This includes saved airport rules, manual fallbacks and any last-known rates. The preview shows population statistics and the lowest and highest airports by region. **Price lookup** always uses the saved settings. Save policy changes before editing a separate airport rule.
+4. Choose **Preview price distribution** to test the form against all PAC airports using the entered manual price or the cached market observation. This includes saved airport rules, manual fallbacks and any last-known rates. The preview shows population statistics and the lowest and highest airports by region. **Price lookup** always uses the saved settings. Save policy changes before editing a separate airport rule.
 5. The simulation seed defaults to `PAC`. Use 1–64 ASCII letters, digits, dots, underscores or hyphens. Treat it as a public simulation label. **Regenerate characteristics** proposes a different seed for both components. Preview the result, then **Save settings** and confirm the seed change. Cancel leaves the saved policy intact. Enter the prior seed and original bounds to reproduce prior characteristics in the same period.
 6. To return to uniform regional pricing, clear both switches and save. Existing adjustments and fixed rules still apply.
 
@@ -156,7 +156,7 @@ Reconciled with upstream `3b3c35f`, including automatic ferry #153, multileg #16
 
 ## Deployment, verification and rollback
 
-1. Before deploying, use **Staff → Site and rules → Back up now** or `deploy/backup.sh`. Secure the SQLite snapshot, settings and other shared data together. Verify `PRAGMA integrity_check` returns `ok` on a separate copy. Keep the previous release available.
+1. Before deploying, use **Staff → Administration → Backups & recovery → Back up now** or `deploy/backup.sh`. Secure the SQLite snapshot, settings and other shared data together. Verify `PRAGMA integrity_check` returns `ok` on a separate copy. Keep the previous release available.
 2. After review and merge, pull with GitHub Desktop and use the normal `deploy.bat` workflow. The additive migration requires no API key, manual SQL or internet. Verify the expected mode (Manual on first installation), cash, recent PIREPs and any open booking before opting in. No ACARS rebuild is required.
 3. On isolated staging, enable indexing with a separate key, verify an authenticated response against EIA and check a new quote and PIREP. Confirm a second automatic check after 24 hours. Check service environment and outbound HTTPS if refresh fails.
 4. To disable, select Manual. To revert the release, follow [PAC rollback](../deploy/DEPLOY.md) with `deploy/rollback.sh --list` and the previous stamp. Prior code ignores additional fields and the cache. Allow outstanding new quotes to expire or obtain new ones after downgrade. Restoring data is unnecessary for code rollback. For disaster recovery, stop writers, retain the current directory, restore the matching backup into a separate empty directory, verify integrity, financial totals and bookings before switching. A data restore can discard later activity.

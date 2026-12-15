@@ -1,4 +1,4 @@
-/* Staff > Settings. Preview drafts on the server. Lookups always use saved prices. */
+/* Staff > Economics. Preview drafts on the server. Lookups always use saved prices. */
 async function staffFuel() {
   const pane = $("#staffBody"), path = "/api/staff/fuel";
   pane.innerHTML = '<div id="fuelDesk">Loading fuel prices…</div>';
@@ -51,7 +51,7 @@ async function staffFuel() {
       </div>
       <div role="status" aria-live="polite">${esc(message)}</div>
       <section class="panel fuel-local">
-        <div class="fuel-title"><h2>Airport variability</h2><span class="muted">Regional mode only</span></div>
+        <div class="fuel-title"><h2>Airport variability</h2><span class="muted">Regional modes only</span></div>
         <p>PAC adds the two percentages and applies them to the regional rate before any airport adjustment. Fixed prices stay fixed. All rates are simulated.</p>
         <div class="two-col">
           <div id="fuelOptions">
@@ -69,7 +69,7 @@ async function staffFuel() {
           </div>
           <div class="fuel-preview">
             <div class="fuel-title"><h3>Catalogue preview</h3><button class="btn small ghost" id="fuelPreview">Preview price distribution</button></div>
-            <p>Check the current form across all PAC airports without saving. Prices use the cached benchmark and your selected mode.</p>
+            <p>Check the current form across all PAC airports without saving. Manual modes use your entered price. Indexed modes use the cached observation when available.</p>
             <div id="fuelDistribution" aria-live="polite"></div>
           </div>
         </div>
@@ -87,7 +87,7 @@ async function staffFuel() {
         <div>
           <section class="panel">
             <h2>Airport overrides</h2>
-            <p>Adjust the regional price up or down, or set an absolute price. Remove a rule to inherit. Only regional mode uses these rules.</p>
+            <p>Adjust the regional price up or down, or set an absolute price. Remove a rule to inherit. Both regional modes use these rules.</p>
             <form id="airportRule">
               <div class="fuel-rule">
                 <div class="field"><label for="fuelAirport">ICAO</label><input required maxlength="4" id="fuelAirport" placeholder="PANC"></div>

@@ -2234,3 +2234,17 @@ html[data-theme="dark"] .cgo-note-list li{background:var(--note-wash);color:var(
   .fuel-preview{padding:10px}
   .fuel-preview table{font-size:12px}
 }
+
+#staffRoot [role=tab]:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.staff-config{padding:20px;max-width:980px;overflow-wrap:anywhere}
+.staff-config h2{margin:0 0 10px;font-size:18px}
+.staff-config h3{margin:20px 0 6px;font-size:15px;color:var(--steel)}
+.staff-config .row{flex-wrap:wrap}
+.staff-config :is(.field,input,select,textarea,.row>*){min-width:0;max-width:100%}
+#siteForm{display:grid;gap:14px}
+@media(max-width:680px){
+  .staff-groups button{font-size:12px;padding:6px 9px}
+  .staff-config{padding:14px}
+  .staff-config :is(.grid2,.mail-grid){grid-template-columns:minmax(0,1fr)}
+  .staff-config .row{flex-wrap:wrap!important}
+}

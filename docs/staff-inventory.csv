@@ -1,0 +1,44 @@
+Before,After,Access,API families,Mechanism,Verification
+Company / CEO desk,Company / CEO desk,CEO,"/api/staff/ceo, /api/staff/ceo/hub, /api/staff/ceo/letter, /api/staff/ceo/travel, /api/crew-rest, /api/staff/growth","Hub changes, CEO travel, monthly letter and company growth",Chromium open passed + CEO visibility passed
+Company / Fleet market,Company / Fleet market,CEO,"/api/staff/market, /api/staff/market/order, /api/staff/market/return, /api/staff/market/positioning, /api/staff/fleet-recs, /api/staff/market/rec","Orders, returns, positioning and recommendations",Chromium open passed + CEO visibility passed
+Company / Complaints,Company / Complaints,Staff,/api/staff/complaints,Read and resolve shipper issues,Chromium open passed
+Company / Roles,Company / Roles,CEO,/api/staff/roles,Assign and remove scoped roles,Chromium open passed + CEO visibility passed
+Pilots / PIREP review,Pilots / PIREP review,Staff,"/api/staff/overview, /api/staff/reviews","Review queue, decisions and waivers",Chromium open passed
+Pilots / Applications,Pilots / Applications,Staff,"/api/staff/overview, /api/staff/applications, /api/staff/letter","Review applicants, letters and clearing old records",Chromium open passed
+Pilots / Transfer hours,Pilots / Transfer hours,Staff,/api/staff/transfers,Review and credit prior hours,Chromium open passed
+Pilots / Activity,Pilots / Activity,Staff,"/api/staff/activity, /api/settings","Activity rules, absences and reminders",Chromium open passed
+Pilots / Engagement,Pilots / Engagement,Staff,"/api/staff/engagement/roster, /api/staff/engagement/nudge, /api/staff/engagement/send-test",Roster and pilot nudges,Chromium open passed
+Pilots / Roster,Pilots / Roster,Staff,"/api/staff/overview, /api/staff/roster, /api/staff/roster.csv, /api/staff/wallet, /api/staff/ratings, /api/staff/pilots, /api/staff/letter","Roster updates, wallet entries, ratings, sign-in, removal and CSV",Chromium open passed
+Pilots / Pilot support view,Pilots / Pilot support view,Staff,/api/staff/pilot-support,read only,Chromium open passed
+Operations / Flight support,Operations / Flight support,Staff,"/api/staff/flight-ops, /api/staff/flight-incidents","Intervene, open and close incidents, evidence and goodwill",Chromium open passed
+Operations / Hoppie Communications Center,Operations / Hoppie Communications Center,Staff (dispatcher scope via separate communications desk),/api/staff/hoppie/*,"Stations, audit, review and messaging",Chromium open passed
+Operations / Exceptions,Operations / Exceptions,Staff,/api/staff/ops-exceptions,Exception review and resolution,Chromium open passed
+Operations / Problem reports,Operations / Problem reports,Staff,/api/staff/problem-reports,Issue review and status actions,Chromium open passed
+Operations / Operations health,Operations / Operations health,Staff,"/api/staff/operations-health, /api/staff/vatsim-flights.csv",read only,Chromium open passed
+Operations / Network Dashboard,Operations / Network Dashboard,Staff,/api/staff/network-dashboard,read only,Chromium open passed
+Operations / Usage,Operations / Usage,Staff,/api/staff/usage,read only,Chromium open passed
+Operations / Events,Operations / Events,Staff,/api/staff/events,"Create, edit and remove events",Chromium open passed
+Settings / Site and rules,Operations / Conflict zones,Staff,/api/staff/conflict-zones,"Zone enforcement, levels, notes and hazard pay",Chromium open passed + save passed
+Cargo / Cargo campaigns,Cargo / Cargo campaigns,Staff,/api/staff/cargo-campaigns,Campaign drafts and lifecycle,Chromium open passed
+Cargo / Relief missions,Cargo / Relief missions,Staff,/api/staff/relief,Disaster alerts and relief mission drafts,Chromium open passed
+Cargo / Cargo stock,Cargo / Cargo stock,Staff,"/api/staff/cargo-stock, /api/settings",Demand rules and restocking,Chromium open passed
+Fleet / Airframes,Fleet / Airframes,Staff,"/api/staff/airframes, /api/staff/shop/name, /api/staff/overview","Add, edit, rename, unname and remove registrations",Chromium open passed
+Fleet / Maintenance,Fleet / Maintenance,Staff,"/api/maintenance, /api/staff/maintenance",Read context and act on maintenance items,Chromium open passed
+Fleet / Fleet types,Fleet / Fleet types,Staff,"/api/staff/fleet-types, /api/staff/liveries","Types, heritage, retirement and liveries",Chromium open passed
+Fleet / Automated Operations,Fleet / Automated Operations,Staff,"/api/staff/automated-operations, /api/settings","Repositioning and stop policy forms, flight records, usage and finances",Chromium open passed + stop policy save passed
+Fleet / Partner photos,Fleet / Partner photos,Staff,/api/staff/partner-photos,Photo management,Chromium open passed
+Settings / Site and rules,Economics / General economics,Staff,/api/settings,Starting capital and dedicated charter floor. Link to sole fuel editor,Chromium open passed + save and fuel link passed
+Settings / Fuel economy + Site and rules / manual price,Economics / Fuel economy,Staff,"/api/staff/fuel, /api/staff/fuel/preview, /api/staff/fuel/refresh",policy and rule forms with CSRF,"Chromium open passed + four modes, lookup, preview, region and airport edits passed"
+Settings / Site and rules,Integrations / Online networks,Staff,"/api/va/home, /api/staff/network-logo, /api/settings","filing form, toggles, upload/delete","Chromium open passed + filing code, both toggles and both logo upload/removals passed"
+Settings / Site and rules,Integrations / Hoppie ACARS,Staff,/api/staff/hoppie,replace or remove,Chromium open passed + replace and remove with mocked staging status passed
+Settings / Site and rules,Integrations / SayIntentions.AI,Staff,"/api/settings, /api/sayintentions/push","Crew integration, key, coupon, frequency, notes and test dispatch",Chromium open passed + save passed
+Settings / Site and rules,Integrations / Discord,Staff,"/api/staff/discord, /api/staff/discord/test, /api/staff/discord-bot, /api/staff/weekly-recap, /api/settings",webhook and bot forms,Chromium open passed + synthetic webhook save/remove and bot save passed
+Settings / Site and rules,Integrations / Pagani Aviation Group,Staff,"/api/staff/group, /api/staff/pra-pass","switches, address, key rotation","Chromium open passed + both rotations, masking and PRA address passed"
+Settings / Site and rules,Integrations / Interline Bridge,Staff,"/api/staff/bridge, /api/staff/bridge/sync",section actions / form,Chromium open passed + address save passed
+Settings / Site and rules,Website & Communications / Home page,Staff,/api/staff/site,"Headline, introduction, story and recruiting text",Chromium open passed + save passed
+Operations / News,Website & Communications / News,Staff,/api/staff/news,"Publish, edit and remove news and NOTAMs",Chromium open passed
+Settings / Site and rules,Website & Communications / Email,Staff,"/api/staff/mail, /api/staff/mail/test, /api/staff/mail/diagnose","form, auto-send switches",Chromium open passed + save passed
+Settings / Site and rules,Website & Communications / Letters and links,Staff,"/api/staff/site, /api/staff/letter","Website URL, Discord invite and widget, signature and letter preview",Chromium open passed + save and mobile preview passed
+Settings / Site and rules,Website & Communications / Alliances,Staff,/api/staff/site,explicit badge boolean,Chromium open passed + explicit badge save passed
+Settings / Site and rules,Administration / Airline rules,Staff,/api/settings,12 automatic rule switches in five sections,Chromium open passed + automatic save passed
+Settings / Site and rules,Administration / Backups & recovery,Staff,"/api/staff/backups, /api/staff/backup/download, /api/staff/backup/restore","create, download, confirmed restore","Chromium open passed + listing, creation, cancellation, separate API restore passed"

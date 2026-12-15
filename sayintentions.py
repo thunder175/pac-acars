@@ -250,7 +250,7 @@ def push_now(pid, reason=""):
     """Send this pilot's flight and PAC's details to SayIntentions. Returns (ok, error)."""
     st = settings()
     if not ready(st):
-        return False, "SayIntentions isn't set up: staff add PAC's VA-Link key in Staff › Site and rules."
+        return False, "SayIntentions isn't set up: staff add PAC's VA-Link key in Staff › Integrations › SayIntentions.AI."
     key = pilot_key(pid)
     if not key:
         return False, "No SayIntentions API key for this pilot yet."

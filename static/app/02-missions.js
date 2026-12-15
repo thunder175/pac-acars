@@ -573,7 +573,7 @@ function backToFlights() {
     $(S.board === "training" ? "#trainingBoard" : "#manifest").focus({ preventScroll: true });
   });
 }
-function discordWidget(site) {   // the live Discord server widget on the home page (Staff › Site and rules › Letters and links)
+function discordWidget(site) {   // the live Discord server widget on the home page (Staff › Website & Communications › Letters and links)
   const id = String(site?.discord_widget || "").match(/\d{17,20}/)?.[0];
   if (!id) return "";
   const inv = String(site.discord_invite || "").trim();

@@ -144,42 +144,48 @@ async function loadDownloads() {
 async function renderGroupBox(g) {
   const box = $("#groupBox"); if (!box) return;
   try { g = g || await api("/api/staff/group"); } catch (e) { box.innerHTML = `<span class="muted" style="font-size:13px">${esc(e.message)}</span>`; return; }
-  const save = async body => { try { renderGroupBox(await api("/api/staff/group", { method: "POST", body })); } catch (e) { toast(e.message); } };
+  if (!box.isConnected) return;
+  const save = async body => { try { const saved = await api("/api/staff/group", { method: "POST", body }); if (box.isConnected) renderGroupBox(saved); return true; } catch (e) { toast(e.message); return false; } };
   box.innerHTML = `<label class="switch-row" style="margin:0 0 8px"><input type="checkbox" id="grpOn" ${g.enabled ? "checked" : ""}><span><b>Share PAC with the group hub</b><br><span class="muted" style="font-size:13px">Off: the feed answers nobody, even with the key.</span></span></label>
     <div class="field" style="margin:0 0 8px"><label for="grpUrl">Feed address</label><input id="grpUrl" readonly value="${esc(g.url)}" style="width:100%;font-family:var(--mono);font-size:12px"></div>
-    <div class="field" style="margin:0 0 8px"><label for="grpKey">Group key</label><input id="grpKey" readonly value="${esc(g.key)}" style="width:100%;font-family:var(--mono);font-size:12px"></div>
-    <div class="row" style="gap:8px;margin:0 0 6px"><button class="btn small" type="button" id="grpCopy">Copy address and key</button>
+    <div class="field" style="margin:0 0 8px"><label for="grpKey">Group key</label><input id="grpKey" readonly type="password" placeholder="Saved • issue a new value to copy" value="${esc(g.key)}" style="width:100%;font-family:var(--mono);font-size:12px"></div>
+    <div class="row" style="gap:8px;margin:0 0 6px"><button class="btn small" type="button" id="grpCopy" ${g.key ? "" : "disabled"}>Copy address and key</button>
       <button class="btn ghost small" type="button" id="grpNew" title="The old key stops working at once">New key</button></div>
-    <p class="muted" style="font-size:13px;margin:4px 0 0">In the hub, open <b>Settings</b> and paste both. Keep the key to people you'd show the roster to: anyone with it can see pilots' names and hours.</p>
+    <p class="muted" style="font-size:13px;margin:4px 0 0">Copy newly issued credentials before changing settings or leaving this page. In the hub, open <b>Settings</b> and paste both. Keep the key to people you'd show the roster to: anyone with it can see pilots' names and hours.</p>
     <h3 style="margin:16px 0 6px;font-size:15px">Fly for PRA</h3><div id="praPassBox"><span class="muted" style="font-size:13px">Loading…</span></div>`;
   renderPraPassBox();
-  $("#grpOn").onchange = e => save({ enabled: e.target.checked }).then(() => toast(e.target.checked ? "Group feed on." : "Group feed off."));
-  $("#grpNew").onclick = () => { if (confirm("Make a new group key? The hub stops reading PAC until you paste the new one into its Settings.")) save({ new_key: true }).then(() => toast("New key made.")); };
+  $("#grpOn").onchange = async e => {
+    if (await save({ enabled: e.target.checked })) toast(e.target.checked ? "Group feed on." : "Group feed off.");
+    else e.target.checked = !e.target.checked;
+  };
+  $("#grpNew").onclick = () => { if (confirm("Make a new group key? The hub stops reading PAC until you paste the new one into its Settings.")) save({ new_key: true }).then(ok => ok && toast("New key made.")); };
   $("#grpCopy").onclick = async () => {
     const text = `Feed address: ${g.url}\nGroup key: ${g.key}`;
-    try { await navigator.clipboard.writeText(text); toast("Copied."); } catch (e) { $("#grpKey").select(); toast("Select and copy the key by hand."); }
+    try { await navigator.clipboard.writeText(text); toast("Copied."); } catch (e) { if (!box.isConnected) return; box.querySelector("#grpKey").type = "text"; box.querySelector("#grpKey").select(); toast("Select and copy the key by hand."); }
   };
 }
 async function renderPraPassBox(g) {
   const box = $("#praPassBox"); if (!box) return;
   try { g = g || await api("/api/staff/pra-pass"); } catch (e) { box.innerHTML = `<span class="muted" style="font-size:13px">${esc(e.message)}</span>`; return; }
-  const save = async body => { try { renderPraPassBox(await api("/api/staff/pra-pass", { method: "POST", body })); return true; } catch (e) { toast(e.message); return false; } };
+  if (!box.isConnected) return;
+  const save = async body => { try { const saved = await api("/api/staff/pra-pass", { method: "POST", body }); if (box.isConnected) renderPraPassBox(saved); return true; } catch (e) { toast(e.message); return false; } };
   box.innerHTML = `<label class="switch-row" style="margin:0 0 8px"><input type="checkbox" id="ppOn" ${g.enabled ? "checked" : ""}><span><b>Show "Fly for PRA" on pilots' Career page</b><br><span class="muted" style="font-size:13px">Current PAC pilots who've passed their checkride get a signed pass that signs them in to PRA without applying. Switch on once PRA accepts passes.</span></span></label>
     <div class="field" style="margin:0 0 8px"><label for="ppUrl">PRA's address</label><input id="ppUrl" value="${esc(g.pra_url)}" style="width:100%;font-family:var(--mono);font-size:12px"></div>
-    <div class="field" style="margin:0 0 8px"><label for="ppSecret">Pass secret (PRA keeps it as PAC_PASS_SECRET)</label><input id="ppSecret" readonly value="${esc(g.secret)}" style="width:100%;font-family:var(--mono);font-size:12px"></div>
-    <div class="row" style="gap:8px"><button class="btn small" type="button" id="ppSave">Save address</button><button class="btn ghost small" type="button" id="ppCopy">Copy secret</button>
+    <div class="field" style="margin:0 0 8px"><label for="ppSecret">Pass secret (PRA keeps it as PAC_PASS_SECRET)</label><input id="ppSecret" readonly type="password" placeholder="Saved • issue a new value to copy" value="${esc(g.secret)}" style="width:100%;font-family:var(--mono);font-size:12px"></div>
+    <div class="row" style="gap:8px"><button class="btn small" type="button" id="ppSave">Save address</button><button class="btn ghost small" type="button" id="ppCopy" ${g.secret ? "" : "disabled"}>Copy secret</button>
       <button class="btn ghost small" type="button" id="ppNew" title="Passes signed with the old secret stop working">New secret</button></div>`;
   $("#ppOn").onchange = async e => { if (!(await save({ enabled: e.target.checked }))) e.target.checked = !e.target.checked; };
   $("#ppSave").onclick = async () => { if (await save({ pra_url: $("#ppUrl").value.trim() })) toast("Saved."); };
-  $("#ppNew").onclick = () => { if (confirm("Make a new pass secret? PRA rejects passes until you paste the new one into its PAC_PASS_SECRET.")) save({ new_secret: true }).then(() => toast("New secret made.")); };
-  $("#ppCopy").onclick = async () => { try { await navigator.clipboard.writeText(g.secret); toast("Copied."); } catch (e) { $("#ppSecret").select(); toast("Select and copy it by hand."); } };
+  $("#ppNew").onclick = () => { if (confirm("Make a new pass secret? PRA rejects passes until you paste the new one into its PAC_PASS_SECRET.")) save({ new_secret: true }).then(ok => ok && toast("New secret made.")); };
+  $("#ppCopy").onclick = async () => { try { await navigator.clipboard.writeText(g.secret); toast("Copied."); } catch (e) { if (!box.isConnected) return; box.querySelector("#ppSecret").type = "text"; box.querySelector("#ppSecret").select(); toast("Select and copy it by hand."); } };
 }
 /* ================= Interline Bridge ================= */
 const BRIDGE_LABEL = { waiting: "Waiting at Anchorage", claimed: "On its way", delivered: "Delivered" };
 async function renderBridgeBox(g) {
   const box = $("#bridgeBox"); if (!box) return;
   try { g = g || await api("/api/staff/bridge"); } catch (e) { box.innerHTML = `<span class="muted" style="font-size:13px">${esc(e.message)}</span>`; return; }
-  const save = async body => { try { renderBridgeBox(await api("/api/staff/bridge", { method: "POST", body })); return true; } catch (e) { toast(e.message); return false; } };
+  if (!box.isConnected) return;
+  const save = async body => { try { const saved = await api("/api/staff/bridge", { method: "POST", body }); if (box.isConnected) renderBridgeBox(saved); return true; } catch (e) { toast(e.message); return false; } };
   const st = g.status || {}, n = g.counts || {};
   const when = t => t ? new Date(t * 1000).toLocaleString() : "never";
   const health = !g.enabled ? `<span class="muted">Off.</span>`
@@ -206,13 +212,14 @@ async function renderBridgeBox(g) {
   $("#brOn").onchange = async e => { if (!(await save({ enabled: e.target.checked }))) e.target.checked = !e.target.checked; else toast(e.target.checked ? "Bridge on." : "Bridge off."); };
   $("#brSync").onclick = async e => {
     e.target.disabled = true;
-    try { const r = await api("/api/staff/bridge/sync", { method: "POST", body: {} }); renderBridgeBox(r); toast(r.result && r.result.sent ? `Handed ${r.result.sent} piece${r.result.sent === 1 ? "" : "s"} to the Bridge.` : "Up to date."); }
-    catch (err) { toast(err.message); renderBridgeBox(); }
+    try { const r = await api("/api/staff/bridge/sync", { method: "POST", body: {} }); if (box.isConnected) renderBridgeBox(r); toast(r.result && r.result.sent ? `Handed ${r.result.sent} piece${r.result.sent === 1 ? "" : "s"} to the Bridge.` : "Up to date."); }
+    catch (err) { toast(err.message); if (box.isConnected) renderBridgeBox(); }
   };
 }
 async function renderZoneBox() {
   const el = $("#zoneBox"); if (!el) return;
   let d; try { d = await api("/api/staff/conflict-zones"); } catch (e) { el.innerHTML = `<span class="muted">${esc(e.message)}</span>`; return; }
+  if (!el.isConnected) return;
   el.innerHTML = `<label class="switch-row"><input type="checkbox" id="zoneOn" ${d.enabled ? "checked" : ""}><span><b>Enforce conflict zones</b><br><span class="muted" style="font-size:13px">${d.enabled ? "On: flights are tagged, pilots confirm before booking, and the rules apply when PIREPs are filed." : "Off: nothing is tagged or enforced. Switch on once the rules are announced."}</span></span></label>
     <div class="table-wrap"><table class="staff-table"><thead><tr><th>Area</th><th>Status</th><th>Hazard pay</th><th>Note</th></tr></thead><tbody>
     ${d.zones.map(z => `<tr data-zone="${z.id}"><td><b>${esc(z.name)}</b><br><small class="muted">${esc(z.prefixes.join(", "))}</small></td>
@@ -224,7 +231,7 @@ async function renderZoneBox() {
   $("#zoneSave").onclick = async () => {
     const zones = {};
     el.querySelectorAll("[data-zone]").forEach(tr => zones[tr.dataset.zone] = { level: tr.querySelector("[data-zl]").value, pct: Number(tr.querySelector("[data-zp]").value) });
-    try { await api("/api/staff/conflict-zones", { method: "POST", body: { enabled: $("#zoneOn").checked, zones } }); toast("Conflict zones saved."); await loadZones(); renderZoneBox(); }
+    try { await api("/api/staff/conflict-zones", { method: "POST", body: { enabled: $("#zoneOn").checked, zones } }); toast("Conflict zones saved."); await loadZones(); if (el.isConnected) renderZoneBox(); }
     catch (e) { toast(e.message); }
   };
 }
@@ -232,6 +239,7 @@ async function renderBotBox() {
   const el = $("#botBox"); if (!el) return;
   const st = S.settings || {};
   let live = {}; try { live = await api("/api/staff/discord-bot"); } catch (e) { /* older server */ }
+  if (!el.isConnected) return;
   const fld = (id, label, val, ph = "") => `<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${esc(val ?? "")}" placeholder="${esc(ph)}" autocomplete="off"></div>`;
   el.innerHTML = `<label class="switch-row"><input type="checkbox" id="botOn" ${st.discord_bot_enabled ? "checked" : ""}><span><b>Run the PAC Discord bot</b><br><span class="muted" style="font-size:13px">${live.online ? `🟢 Online · ${live.linked} pilot${live.linked === 1 ? "" : "s"} linked` : st.discord_bot_enabled ? "🔴 Not connected yet. Is the pac-discord service set up and the token right?" : "Off."}</span></span></label>
     <div class="mail-grid">
@@ -294,7 +302,7 @@ async function renderBotBox() {
       discord_dispatch_partners: $("#botDispPartners").checked, discord_dispatch_urgent: $("#botDispUrgent").checked,
       discord_dispatch_per_hour: Math.max(1, Math.min(30, parseInt($("#botDispHour").value, 10) || 4)) };
     if ($("#botToken").value.trim()) body.discord_bot_token = $("#botToken").value.trim();
-    try { S.settings = await api("/api/settings", { method: "POST", body }); toast("Discord bot settings saved. The bot picks them up within a minute."); renderBotBox(); }
+    try { S.settings = await api("/api/settings", { method: "POST", body }); toast("Discord bot settings saved. The bot picks them up within a minute."); if (el.isConnected) renderBotBox(); }
     catch (e) { toast(e.message); }
   };
 }
@@ -315,12 +323,13 @@ function renderSiBox() {
   $("#siSave").onclick = async () => {
     const body = { si_enabled: $("#siOn").checked, si_coupon: $("#siCoupon").value.trim(), si_dispatcher_freq: $("#siFreq").value.trim(), si_notes: $("#siNotes").value };
     if ($("#siKey").value.trim()) body.si_va_key = $("#siKey").value.trim();
-    try { S.settings = await api("/api/settings", { method: "POST", body }); toast("SayIntentions settings saved."); renderSiBox(); } catch (e) { toast(e.message); }
+    try { S.settings = await api("/api/settings", { method: "POST", body }); toast("SayIntentions settings saved."); if (el.isConnected) renderSiBox(); } catch (e) { toast(e.message); }
   };
   $("#siTest").onclick = async () => {
-    $("#siMsg").textContent = "Sending…";
-    try { await api("/api/sayintentions/push", { method: "POST" }); $("#siMsg").textContent = "Sent. Start a SayIntentions flight to hear it."; }
-    catch (e) { $("#siMsg").textContent = e.message; }
+    const message = $("#siMsg");
+    message.textContent = "Sending…";
+    try { await api("/api/sayintentions/push", { method: "POST" }); message.textContent = "Sent. Start a SayIntentions flight to hear it."; }
+    catch (e) { message.textContent = e.message; }
   };
 }
 async function loadSiCard() {
@@ -357,6 +366,7 @@ async function loadSiCard() {
 async function loadMailBox() {
   const el = $("#mailBox"); if (!el) return;
   let m; try { m = await api("/api/staff/mail"); } catch (e) { el.innerHTML = `<span class="muted">${esc(e.message)}</span>`; return; }
+  if (!el.isConnected) return;
   const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
   const fld = (id, label, val, ph = "", type = "text") => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val ?? "")}" placeholder="${esc(ph)}" autocomplete="off"></div>`;
   el.innerHTML = `<div class="mail-grid">
@@ -380,7 +390,7 @@ async function loadMailBox() {
     const body = { mail_from: $("#mlFrom").value, mail_from_name: $("#mlName").value, mail_reply_to: $("#mlReply").value,
       smtp_host: $("#mlHost").value, smtp_port: $("#mlPort").value || 587, smtp_security: $("#mlSec").value, smtp_user: $("#mlUser").value };
     if ($("#mlPass").value) body.smtp_pass = $("#mlPass").value;
-    try { await api("/api/staff/mail", { method: "POST", body }); toast("Email settings saved."); loadMailBox(); refreshCore(); }
+    try { await api("/api/staff/mail", { method: "POST", body }); toast("Email settings saved."); if (el.isConnected) loadMailBox(); refreshCore(); }
     catch (e) { toast(e.message, 8000); }
   };
   $("#mlAutoW").onchange = e => api("/api/staff/mail", { method: "POST", body: { auto_welcome: e.target.checked } }).then(() => toast("Saved.")).catch(err => toast(err.message));
@@ -389,6 +399,7 @@ async function loadMailBox() {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Checking…";
     let d; try { d = await api("/api/staff/mail/diagnose", { method: "POST" }); } catch (err) { toast(err.message, 8000); btn.disabled = false; btn.textContent = "Check the connection"; return; }
     btn.disabled = false; btn.textContent = "Check the connection";
+    if (!el.isConnected) return;
     const tick = v => v === true ? "✓" : v === false ? "✗" : "–";
     $("#linkTitle").textContent = "Email connection check";
     $("#linkUrl").closest(".row").hidden = true; $("#linkDlg").querySelector(".dlg-body > p.muted").hidden = true;
@@ -416,7 +427,7 @@ async function loadMailBox() {
     try { const r = await api("/api/staff/mail/test", { method: "POST", body: { to: to.trim() || own } });
       toast(r.changed ? `Test sent to ${r.to}. Port ${r.changed.smtp_port} worked, so PAC has saved that.` : `Test sent to ${r.to}.`, r.changed ? 9000 : 5000); }
     catch (err) { toast(err.message, 10000); }
-    finally { btn.disabled = false; btn.textContent = "Send a test letter…"; loadMailBox(); }
+    finally { btn.disabled = false; btn.textContent = "Send a test letter…"; if (el.isConnected) loadMailBox(); }
   };
 }
 
@@ -424,20 +435,21 @@ async function loadMailBox() {
 async function loadDiscordBox() {
   const el = $("#discordBox"); if (!el) return;
   let d; try { d = await api("/api/staff/discord"); } catch (e) { el.innerHTML = `<span class="muted">${esc(e.message)}</span>`; return; }
+  if (!el.isConnected) return;
   const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
   el.innerHTML = `<div class="row" style="margin:0 0 8px;flex-wrap:nowrap">
-      <input id="dcUrl" type="password" autocomplete="off" placeholder="${d.webhook_set ? `Webhook saved (${esc(d.webhook_hint)}). Paste a new one to replace it.` : "https://discord.com/api/webhooks/…"}" style="flex:1;border:1px solid var(--line);padding:7px 9px">
+      <input id="dcUrl" aria-label="Discord webhook address" type="password" autocomplete="off" placeholder="${d.webhook_set ? `Webhook saved (${esc(d.webhook_hint)}). Paste a new one to replace it.` : "https://discord.com/api/webhooks/…"}" style="flex:1;border:1px solid var(--line);padding:7px 9px">
       <button class="btn small" type="button" id="dcSave">Save</button>${d.webhook_set ? `<button class="btn ghost small" type="button" id="dcRemove">Remove</button>` : ""}</div>
     <label class="switch-row"><input type="checkbox" id="dcDep" ${d.departures ? "checked" : ""}><span><b>Post departures</b> <span class="muted" style="font-size:13px">when the takeoff roll begins</span></span></label>
     <label class="switch-row"><input type="checkbox" id="dcArr" ${d.arrivals ? "checked" : ""}><span><b>Post arrivals</b> <span class="muted" style="font-size:13px">when the PIREP is filed, with the landing and grade</span></span></label>
     <div class="row" style="margin-top:8px"><button class="btn ghost small" type="button" id="dcTest" ${d.webhook_set ? "" : "disabled"}>Send a test message</button>
       <span class="muted" style="font-size:13px">${d.last_error ? `<span style="color:var(--red)">Last problem: ${esc(d.last_error)}</span>` : d.last_ok ? `Last posted ${esc(when(d.last_ok))}` : d.webhook_set ? "Nothing posted yet." : "Not set up."}</span></div>`;
-  const save = async body => { try { const r = await api("/api/staff/discord", { method: "POST", body }); S.settings.discord_enabled = !!r.webhook_set; loadDiscordBox(); toast("Discord settings saved."); } catch (e) { toast(e.message, 8000); } };
+  const save = async body => { try { const r = await api("/api/staff/discord", { method: "POST", body }); S.settings.discord_enabled = !!r.webhook_set; if (el.isConnected) loadDiscordBox(); toast("Discord settings saved."); } catch (e) { toast(e.message, 8000); } };
   $("#dcSave").onclick = () => { const v = $("#dcUrl").value.trim(); if (!v) { toast("Paste the webhook address first."); return; } save({ webhook: v }); };
   if ($("#dcRemove")) $("#dcRemove").onclick = () => { if (confirm("Stop posting to Discord and forget the webhook?")) save({ webhook: "" }); };
   $("#dcDep").onchange = e => save({ departures: e.target.checked });
   $("#dcArr").onchange = e => save({ arrivals: e.target.checked });
-  $("#dcTest").onclick = async () => { try { await api("/api/staff/discord/test", { method: "POST" }); toast("Test message sent. Check your Discord channel."); } catch (e) { toast(e.message, 8000); } loadDiscordBox(); };
+  $("#dcTest").onclick = async () => { try { await api("/api/staff/discord/test", { method: "POST" }); toast("Test message sent. Check your Discord channel."); } catch (e) { toast(e.message, 8000); } if (el.isConnected) loadDiscordBox(); };
 }
 async function shareToDiscord(canvas, text, filename, btn) {
   if (btn) { btn.disabled = true; btn.textContent = "Posting…"; }

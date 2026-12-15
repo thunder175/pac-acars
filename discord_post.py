@@ -1,7 +1,7 @@
 """Posting PAC flights to a Discord channel through a webhook (Server settings > Integrations > Webhooks).
 
 Nothing here may slow down or break flying: every post runs in the background with a time limit,
-and a failure is only remembered (shown in Staff > Site and rules), never raised.
+and a failure is only remembered (shown in Staff > Integrations › Discord), never raised.
 """
 from __future__ import annotations
 

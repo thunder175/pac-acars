@@ -122,7 +122,7 @@ def send(st, to, subject, text, html=None, wait=False, reply_to=None):
         status["last_error"] = site_mode.NOTE
         return (False, site_mode.NOTE) if wait else None
     if not config_ready(st):
-        err = "PAC's email account isn't set up yet (Staff › Site and rules › Email)."
+        err = "PAC's email account isn't set up yet (Staff › Website & Communications › Email)."
         status["last_error"] = err
         return (False, err) if wait else None
     if not valid_email(to):
@@ -149,7 +149,7 @@ def send(st, to, subject, text, html=None, wait=False, reply_to=None):
         kind, err = problem
         if kind == "connect":
             err += (" PAC also tried the other ports this service uses. If PAC runs on a cloud server, its host is "
-                    "probably blocking mail ports: run Check the connection in Staff › Site and rules › Email.")
+                    "probably blocking mail ports: run Check the connection in Staff › Website & Communications › Email.")
         status["last_error"] = f"{time.strftime('%H:%M')} {err}"
         print("Email:", err)
         return False, err

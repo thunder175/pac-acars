@@ -309,7 +309,7 @@ def send_manual(con, st, secret, pid, now=None):
     if not row:
         return False, "No such pilot."
     if not mailer.config_ready(st):
-        return False, "PAC's email account isn't set up (Staff -> Site and rules -> Email)."
+        return False, "PAC's email account isn't set up (Staff -> Website & Communications -> Email)."
     if not mailer.valid_email(row["email"]):
         return False, "That pilot has no email address on file."
     prefs = _prefs(row)
@@ -381,7 +381,7 @@ def register(app, g):
         me = g["va"].current_pilot_id()
         st = g["settings"]()
         if not mailer.config_ready(st):
-            return jsonify({"error": "PAC's email account isn't set up (Staff → Site and rules → Email)."}), 400
+            return jsonify({"error": "PAC's email account isn't set up (Staff → Website & Communications → Email)."}), 400
         with g["db"]() as con:
             row = con.execute("SELECT name, email FROM pilots WHERE id=?", (me,)).fetchone()
         to = body.get("to") or (row["email"] if row else "")

@@ -267,7 +267,7 @@ def load_json(path, default):
 
 def save_json(path, obj):
     data = json.dumps(obj, indent=2)
-    if path != SETTINGS_PATH:
+    if path not in (SETTINGS_PATH, DATA / "site.json"):
         path.write_text(data, encoding="utf-8")
         return
     # A concurrent worker must see either complete policy, including during quote confirmation.
@@ -286,6 +286,30 @@ def save_json(path, obj):
 
 def settings():
     return {**DEFAULT_SETTINGS, **load_json(SETTINGS_PATH, {})}
+
+
+def patch_settings(changes):
+    """Publish only owned fields under the same writer lock as Shop and fuel saves."""
+    from contextlib import closing
+    with closing(db()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        current = load_json(SETTINGS_PATH, {})
+        current.update(changes)
+        save_json(SETTINGS_PATH, current)
+
+
+def issue_group_secret(field, size, *, rotate=False):
+    """Return a credential only to the request that actually generated it."""
+    from contextlib import closing
+    import secrets
+    with closing(db()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        current = load_json(SETTINGS_PATH, {})
+        if current.get(field) and not rotate:
+            return ""
+        current[field] = secrets.token_urlsafe(size)
+        save_json(SETTINGS_PATH, current)
+        return current[field]
 
 
 SECRET_SETTINGS = ("discord_webhook", "smtp_pass", "si_va_key", "discord_bot_token", "group_feed_key", "bridge_key", "pra_pass_secret")  # never sent to the browser
@@ -1674,7 +1698,7 @@ def save_profile():
     save_profile_for(pid, p)
     st = settings()
     st["pilot_name"] = f"{p['rank']} {p['name']}".strip() if p["rank"] else p["name"]
-    save_json(SETTINGS_PATH, st)
+    patch_settings({"pilot_name": st["pilot_name"]})
     return jsonify({"profile": with_rating_families(with_flair(p)), "settings": public_settings(st), "stats": profile_stats()})
 
 
@@ -2449,7 +2473,7 @@ def staff_conflict_zones_save():
                 if o:
                     over[zid] = o
         s["conflict_zone_overrides"] = over
-    save_json(SETTINGS_PATH, s)
+    patch_settings({k: v for k, v in s.items() if k.startswith("conflict_zone")})
     return jsonify({"enabled": conflict_zones.enabled(s), "zones": conflict_zones.zones(s)})
 
 
@@ -3837,7 +3861,7 @@ def staff_mail():
 @app.post("/api/staff/mail")
 def staff_mail_save():
     b = request.json or {}
-    st = load_json(SETTINGS_PATH, {})
+    st = {}
     if "mail_from" in b:
         addr = str(b["mail_from"] or "").strip()
         if addr and not mailer.valid_email(addr):
@@ -3860,7 +3884,7 @@ def staff_mail_save():
     for k in ("auto_welcome", "auto_decline"):
         if k in b:
             st[f"mail_{k}"] = bool(b[k])
-    save_json(SETTINGS_PATH, st)
+    patch_settings(st)
     return staff_mail()
 
 
@@ -3875,7 +3899,7 @@ def staff_mail_test():
                           "<p>This is a test from <b>Pagani Air Cargo</b>. Your airline's email account is working.</p><p>PAC Operations Control</p>", wait=True)
     if ok and mailer.status.get("suggest"):       # the fallback port worked: save it as the setting
         sug = mailer.status.pop("suggest")
-        save_json(SETTINGS_PATH, {**load_json(SETTINGS_PATH, {}), **sug})
+        patch_settings(sug)
         return jsonify({"ok": True, "to": to, "changed": sug})
     return (jsonify({"ok": True, "to": to}) if ok else (jsonify({"error": err}), 502))
 
@@ -3908,7 +3932,7 @@ def staff_discord():
 @app.post("/api/staff/discord")
 def staff_discord_save():
     b = request.json or {}
-    st = load_json(SETTINGS_PATH, {})
+    st = {}
     if "webhook" in b:
         url = str(b["webhook"] or "").strip()
         if url and not discord_post.valid_webhook(url):
@@ -3917,7 +3941,7 @@ def staff_discord_save():
     for k in ("departures", "arrivals"):
         if k in b:
             st[f"discord_{k}"] = bool(b[k])
-    save_json(SETTINGS_PATH, st)
+    patch_settings(st)
     return staff_discord()
 
 
@@ -3936,7 +3960,7 @@ def discord_share():
     import base64
     url = settings().get("discord_webhook")
     if not url:
-        return jsonify({"error": "Discord isn't set up. Staff › Site and rules › Discord."}), 400
+        return jsonify({"error": "Discord isn't set up. Staff › Integrations › Discord."}), 400
     b = request.json or {}
     data = str(b.get("image") or "")
     if not data.startswith("data:image/png;base64,"):
@@ -6207,11 +6231,11 @@ va.init({"db": db, "settings": settings, "FLEET": FLEET, "MISSIONS": MISSIONS, "
          "num": num, "load_json": load_json, "save_json": save_json, "DATA": DATA, "acars_downloads": lambda: acars_downloads()})
 app.register_blueprint(va.bp)
 import group  # noqa: E402  (Pagani Aviation Group hub feed and PRA division)
-group.init({"db": db, "settings": settings, "save_settings": lambda s: save_json(SETTINGS_PATH, s), "FLEET": FLEET, "career": va.career, "site": va.site,
+group.init({"issue_secret": issue_group_secret, "db": db, "settings": settings, "save_settings": patch_settings, "FLEET": FLEET, "career": va.career, "site": va.site,
             "airport_name": lambda icao: (AIRPORTS.get(icao) or {}).get("city") or (AIRPORTS.get(icao) or {}).get("name")})
 app.register_blueprint(group.bp)
 import bridge  # noqa: E402  Interline Bridge: village freight handed on to PRA
-bridge.init({"db": db, "settings": settings, "save_settings": lambda s: save_json(SETTINGS_PATH, s),
+bridge.init({"db": db, "settings": settings, "save_settings": patch_settings,
              "routes": lambda: list(ROUTES.values()), "airports": AIRPORTS, "fleet": FLEET})
 app.register_blueprint(bridge.bp)
 import shop  # noqa: E402
@@ -6228,7 +6252,7 @@ import activity  # noqa: E402  (next flight due, leave of absence, reminders)
 activity.init({"db": db, "settings": settings, "clean_text": clean_text, "va": va})
 app.register_blueprint(activity.bp)
 import botlink  # noqa: E402
-botlink.init({"cargo_network": cargo_network, "AIRPORTS": AIRPORTS, "db": db, "settings": settings, "save_settings": lambda s_: save_json(SETTINGS_PATH, s_), "DATA": DATA, "va": va, "live_flights": lambda member=True: live_flights(member),
+botlink.init({"cargo_network": cargo_network, "AIRPORTS": AIRPORTS, "db": db, "settings": settings, "save_settings": patch_settings, "DATA": DATA, "va": va, "live_flights": lambda member=True: live_flights(member),
               "FLEET": FLEET, "AIRPORTS": AIRPORTS, "load_booking": load_booking})
 app.register_blueprint(botlink.bp)
 va.C["on_pirep_accepted"] = botlink.pirep_accepted

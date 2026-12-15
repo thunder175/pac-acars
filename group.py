@@ -6,7 +6,7 @@
 * Village freight: PAC flights into Anchorage carry a few pieces bound onward to PRA strips. They're picked when
   the flight is booked, printed on the cargo manifest, and handed to PRA through the feed once the PIREP is accepted.
 
-The feed is off until staff switch it on, and it needs the group key (Staff › Site and rules › Pagani Aviation
+The feed is off until staff switch it on, and it needs the group key (Staff › Integrations › Pagani Aviation
 Group). Names are shown to whoever holds the key, nothing else private ever is: no email, Discord, network IDs,
 wallet or settings.
 """
@@ -261,13 +261,8 @@ _cache = {"t": 0, "data": None}
 
 
 def _key():
-    s = C["settings"]()
-    k = (s.get("group_feed_key") or "").strip()
-    if not k:
-        k = secrets.token_urlsafe(24)
-        s["group_feed_key"] = k
-        C["save_settings"](s)
-    return k
+    return (C["settings"]().get("group_feed_key") or C["issue_secret"]("group_feed_key", 24)
+            or C["settings"]()["group_feed_key"])
 
 
 def _cors(resp):
@@ -377,7 +372,7 @@ def _refuse():
     """None when the caller may read the group feeds, otherwise the refusal to send."""
     s = C["settings"]()
     if not s.get("group_feed_enabled"):
-        return _cors(jsonify({"error": "The group feed is switched off (Staff › Site and rules › Pagani Aviation Group)."})), 404
+        return _cors(jsonify({"error": "The group feed is switched off (Staff › Integrations › Pagani Aviation Group)."})), 404
     given = request.headers.get("X-Group-Key") or ""
     if not given or not hmac.compare_digest(given.encode(), _key().encode()):
         return _cors(jsonify({"error": "Wrong or missing group key."})), 403
@@ -418,25 +413,27 @@ def metar():
 
 # ---------------------------------------------------------------- staff
 @bp.get("/api/staff/group")
-def staff_group():
+def staff_group(rotate=False):
     s = C["settings"]()
-    return jsonify({"enabled": bool(s.get("group_feed_enabled")), "key": _key(), "url": _base_url() + FEED_PATH,
+    issued = C["issue_secret"]("group_feed_key", 24, rotate=rotate)
+    response = jsonify({"enabled": bool(s.get("group_feed_enabled")), "key": issued, "url": _base_url() + FEED_PATH,
                     "hub_url": s.get("group_hub_url") or ""})
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @bp.post("/api/staff/group")
 def staff_group_save():
     b = request.json or {}
-    s = C["settings"]()
+    s = {}
     if "enabled" in b:
         s["group_feed_enabled"] = bool(b["enabled"])
     if "hub_url" in b:
         s["group_hub_url"] = str(b["hub_url"] or "").strip()[:200]
-    if b.get("new_key"):
-        s["group_feed_key"] = secrets.token_urlsafe(24)
-    C["save_settings"](s)
+    if s:
+        C["save_settings"](s)
     _cache.update(t=0, data=None)
-    return staff_group()
+    return staff_group(rotate=bool(b.get("new_key")))
 
 
 def clear_cache():
@@ -457,13 +454,8 @@ def _b64(b):
 
 
 def _pass_secret():
-    s = C["settings"]()
-    k = (s.get("pra_pass_secret") or "").strip()
-    if not k:
-        k = secrets.token_urlsafe(32)
-        s["pra_pass_secret"] = k
-        C["save_settings"](s)
-    return k
+    return (C["settings"]().get("pra_pass_secret") or C["issue_secret"]("pra_pass_secret", 32)
+            or C["settings"]()["pra_pass_secret"])
 
 
 def _pra_url():
@@ -526,15 +518,18 @@ def pra_pass_issue():
 
 
 @bp.get("/api/staff/pra-pass")
-def staff_pra_pass():
+def staff_pra_pass(rotate=False):
     s = C["settings"]()
-    return jsonify({"enabled": bool(s.get("pra_pass_enabled")), "pra_url": _pra_url(), "secret": _pass_secret()})
+    issued = C["issue_secret"]("pra_pass_secret", 32, rotate=rotate)
+    response = jsonify({"enabled": bool(s.get("pra_pass_enabled")), "pra_url": _pra_url(), "secret": issued})
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @bp.post("/api/staff/pra-pass")
 def staff_pra_pass_save():
     b = request.json or {}
-    s = C["settings"]()
+    s = {}
     if "enabled" in b:
         s["pra_pass_enabled"] = bool(b["enabled"])
     if "pra_url" in b:
@@ -542,7 +537,6 @@ def staff_pra_pass_save():
         if u and not u.startswith("https://"):
             return jsonify({"error": "PRA's address must start with https://"}), 400
         s["pra_url"] = u
-    if b.get("new_secret"):
-        s["pra_pass_secret"] = secrets.token_urlsafe(32)
-    C["save_settings"](s)
-    return staff_pra_pass()
+    if s:
+        C["save_settings"](s)
+    return staff_pra_pass(rotate=bool(b.get("new_secret")))

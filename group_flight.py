@@ -268,7 +268,7 @@ def register(app, g):
     def group_flight_discord():
         url = g["settings"]().get("discord_webhook")
         if not url:
-            return jsonify({"error": "Add the Discord webhook under Staff › Site and rules first, or copy the announcement instead."}), 400
+            return jsonify({"error": "Add the Discord webhook under Staff › Integrations › Discord first, or copy the announcement instead."}), 400
         try:
             ev = current_event()
         except ValueError as e:

@@ -35,15 +35,40 @@ def exercise(A, base):
         page.set_default_timeout(15000)
         page.goto("/#staff")
         page.locator("#consentOk").click()
-        page.locator('[data-sg="Settings"]').click()
-        page.locator("#ec_fuel").fill("2.92")
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.locator('[data-sg="Administration"]').click()
+        expect(page.locator("[data-rule]")).to_have_count(12)
+        page.locator('[data-st="rules"]').press("End")
+        expect(page.locator("#backupNow")).to_be_visible()
+        page.evaluate("""() => {
+            for (const key of ["group","bridge","zones","email","discord","networks","hoppieSettings","site"]) {
+                S.staffTab = key;
+                renderStaff();
+            }
+        }""")
+        expect(page.locator('[data-st="rules"]')).to_have_attribute("aria-selected", "true")
+        page.locator('[data-sg="Website & Communications"]').click()
+        for tab, field, value in [("home", "tagline", "Home test"), ("letters", "letters_from", "Test desk")]:
+            page.locator(f'[data-st="{tab}"]').click()
+            page.locator("#site_" + field).fill(value)
+            with page.expect_response(lambda r: r.url.endswith("/api/staff/site") and r.ok):
+                page.locator('#siteForm button[type="submit"]').click()
+        page.locator('[data-st="home"]').click()
+        expect(page.locator("#site_tagline")).to_have_value("Home test")
+        page.evaluate("loadStaff()")
+        expect(page.locator('[data-st="home"]')).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#site_tagline")).to_have_value("Home test")
+        assert not errors, errors
+        page.locator('[data-sg="Economics"]').click()
+        assert not page.locator("#ec_fuel").count()
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.ok):
             page.locator("#ecSave").click()
-        page.locator('[data-st="fuel"]').click()
+        page.locator("#openFuel").click()
         desk = page.locator("#fuelDesk")
         mode = desk.locator("#fuelMode")
         expect(mode).to_have_value("manual")
-        expect(desk.locator("#fuelManual")).to_have_value("2.92")
+
         expect(desk.locator("#fuelRefresh")).to_be_disabled()
         evidence = os.environ.get("PAC_FUEL_EVIDENCE")
 
@@ -63,6 +88,9 @@ def exercise(A, base):
                 desk.locator(selector).click()
             expect(desk.get_by_role("status")).to_contain_text("Settings saved")
 
+        desk.locator("#fuelManual").fill("2.92")
+        submit("#fuelPolicy button")
+        expect(desk.locator("#fuelManual")).to_have_value("2.92")
         shot("manual")
         mode.select_option("manual_regional")
         expect(desk.locator("#fuelOffline")).to_be_visible()
@@ -70,6 +98,10 @@ def exercise(A, base):
         submit("#fuelPolicy button")
         expect(desk.locator("#fuelOffline")).to_contain_text("Not Required")
         expect(desk.locator("#fuelExternal")).to_be_hidden()
+        desk.locator("#fuelCode").fill("KJFK")
+        desk.locator("#fuelLookup button").click()
+        expect(desk.locator("#fuelResult")).to_contain_text("Manual Regional")
+        expect(desk.locator("#fuelResult")).not_to_contain_text("market indexed")
         mode.select_option("market_indexed")
         desk.locator("#fuelWorld").fill("0.15")
         submit("#fuelPolicy button")

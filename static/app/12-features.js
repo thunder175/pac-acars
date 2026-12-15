@@ -1368,7 +1368,7 @@ function gfStaffPanel(d) {
       <label>Briefing for this week<textarea name="briefing" rows="3" maxlength="1200" placeholder="Uses the standing briefing">${esc(o.briefing || "")}</textarea></label>
       <div class="row"><button class="btn small">Save this week</button><button type="button" class="btn ghost small" id="gfOvClear">Back to automatic</button></div></form>
       <div class="gf-form"><h3>Discord announcement</h3><textarea id="gfAnn" rows="10" readonly>${esc(s.announcement)}</textarea>
-      <div class="row"><button class="btn small" id="gfAnnCopy">Copy</button>${s.discord ? `<button class="btn ghost small" id="gfAnnPost">Post to Discord</button>` : `<span class="muted" style="font-size:13px">Add the Discord webhook under Staff › Site and rules to post it in one click.</span>`}</div>
+      <div class="row"><button class="btn small" id="gfAnnCopy">Copy</button>${s.discord ? `<button class="btn ghost small" id="gfAnnPost">Post to Discord</button>` : `<span class="muted" style="font-size:13px">Add the Discord webhook under Staff › Integrations › Discord to post it in one click.</span>`}</div>
       <p class="muted" style="font-size:13px">The &lt;t:…&gt; codes show the departure in each reader's own time zone on Discord.</p></div>
       ${s.signups.length ? `<div class="gf-form"><h3>Sign-ups (staff view)</h3>${s.signups.map(x => `<div class="gf-row"><b>${esc(x.name)} · ${esc(x.pilot)}</b><span>${esc(x.aircraft || "any type")}</span></div>`).join("")}</div>` : ""}` : ""}
   </details>`;

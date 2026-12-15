@@ -462,15 +462,13 @@ def bot_weekly():
 @bp.post("/api/bot/weekly/posted")
 def bot_weekly_posted():
     week = str((request.json or {}).get("week") or "")
-    st = C["settings"]()
-    st["discord_recap_last"] = week
-    C["save_settings"](st)
+    C["save_settings"]({"discord_recap_last": week})
     return jsonify({"ok": True})
 
 
 @bp.get("/api/staff/weekly-recap")
 def staff_weekly_preview():
-    """Staff › Site and rules › Discord bot: what the bot will post (or posted) for last week."""
+    """Staff › Integrations › Discord: what the bot will post (or posted) for last week."""
     return jsonify(weekly_recap())
 
 

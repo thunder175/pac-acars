@@ -2,7 +2,7 @@
 
 Runs on the PAC server as its own service (deploy/pac-discord.service) and talks to PAC over PAC's private bot API
 (botlink.py) on this machine. Everything it needs (its token, the server, channel and role names) comes from
-Staff › Site and rules › Discord bot on the website, so nothing here needs editing.
+Staff › Integrations › Discord on the website, so nothing here needs editing.
 
   /flights          the latest PAC flights
   /live             who's flying for PAC right now, with a link to the live map

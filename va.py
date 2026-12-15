@@ -4388,8 +4388,12 @@ def staff_site():
             s[k] = bool(b[k])
     if "discord_widget" in s:   # accepts the server ID or the whole widget code from Discord
         _m = re.search(r"\d{17,20}", s["discord_widget"]); s["discord_widget"] = _m.group(0) if _m else ""
-    C["save_json"](C["DATA"] / "site.json", {**C["load_json"](C["DATA"] / "site.json", {}), **s})
-    return jsonify(site())
+    from contextlib import closing
+    path = C["DATA"] / "site.json"
+    with closing(C["db"]()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        C["save_json"](path, {**C["load_json"](path, {}), **s})
+        return jsonify(site())
 
 
 # Request paths only read stored offers; mission_worker owns generation and expiry.

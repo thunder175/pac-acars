@@ -219,22 +219,72 @@ function renderStaff() {
   const pendingReviews = d.reviews.filter(r => r.review_status === "Pending").length;
   const pendingApps = d.applications.filter(a => a.status === "Pending").length;
   const tabs = [["ceo", "CEO desk", 0], ["market", "Fleet market", 0], ["complaints", "Complaints", 0], ["roles", "Roles", 0], ["reports", "Problem reports", 0], ["flightops", "Flight support", 0], ["hoppie", "Hoppie Communications Center", 0], ["exceptions", "Exceptions", 0], ["health", "Operations health", 0], ["networkdashboard", "Network Dashboard", 0], ["usage", "Usage", 0], ["campaigns", "Cargo campaigns", 0], ["relief", "Relief missions", 0], ["cargostock", "Cargo stock", 0], ["reviews", "PIREP review", pendingReviews], ["applications", "Applications", pendingApps], ["transfers", "Transfer hours", d.transfer_pending || 0], ["activity", "Activity", d.activity_overdue || 0], ["engagement", "Engagement", d.engagement_pending || 0], ["roster", "Roster", 0], ["support", "Pilot support view", 0],
-    ["news", "News", 0], ["mx", "Maintenance", d.airframes.reduce((n, a) => n + (a.open_items || []).length, 0)], ["types", "Fleet types", 0], ["autoferry", "Automated Operations", 0], ["pphotos", "Partner photos", 0], ["airframes", "Airframes", d.airframes.filter(a => ["Maintenance", "Inspection", "A-check due", "Heavy check due", "Heavy check", "Damaged"].includes(a.status)).length], ["events", "Events", 0], ["site", "Site and rules", 0], ["fuel", "Fuel economy", 0]];
-  const GROUPS = [["Company", ["ceo", "market", "complaints", "roles"]], ["Pilots", ["reviews", "applications", "transfers", "activity", "engagement", "roster", "support"]],
-    ["Operations", ["flightops", "hoppie", "exceptions", "reports", "health", "networkdashboard", "usage", "events", "news"]], ["Cargo", ["campaigns", "relief", "cargostock"]], ["Fleet", ["airframes", "mx", "types", "autoferry", "pphotos"]], ["Settings", ["site", "fuel"]]];
+    ["news", "News", 0], ["mx", "Maintenance", d.airframes.reduce((n, a) => n + (a.open_items || []).length, 0)], ["types", "Fleet types", 0], ["autoferry", "Automated Operations", 0], ["pphotos", "Partner photos", 0], ["airframes", "Airframes", d.airframes.filter(a => ["Maintenance", "Inspection", "A-check due", "Heavy check due", "Heavy check", "Damaged"].includes(a.status)).length], ["events", "Events", 0], ["fuel", "Fuel economy", 0],
+    ["zones", "Conflict zones", 0],
+    ["economics", "General economics", 0],
+    ["networks", "Online networks", 0],
+    ["hoppieSettings", "Hoppie ACARS", 0],
+    ["si", "SayIntentions.AI", 0],
+    ["discord", "Discord", 0],
+    ["group", "Pagani Aviation Group", 0],
+    ["bridge", "Interline Bridge", 0],
+    ["home", "Home page", 0],
+    ["email", "Email", 0],
+    ["letters", "Letters and links", 0],
+    ["alliances", "Alliances", 0],
+    ["rules", "Airline rules", 0],
+    ["backups", "Backups & recovery", 0]];
+  const GROUPS = [
+    ["Company", ["ceo", "market", "complaints", "roles"]],
+    ["Pilots", ["reviews", "applications", "transfers", "activity", "engagement", "roster", "support"]],
+    ["Operations", ["flightops", "hoppie", "exceptions", "reports", "health", "networkdashboard", "usage", "events", "zones"]],
+    ["Cargo", ["campaigns", "relief", "cargostock"]],
+    ["Fleet", ["airframes", "mx", "types", "autoferry", "pphotos"]],
+    ["Economics", ["economics", "fuel"]],
+    ["Integrations", ["networks", "hoppieSettings", "si", "discord", "group", "bridge"]],
+    ["Website & Communications", ["home", "news", "email", "letters", "alliances"]],
+    ["Administration", ["rules", "backups"]]
+  ];
   const ceoOnly = ["ceo", "market", "roles"];   // the CEO's desk, spending company money and handing out roles
   const T = Object.fromEntries(tabs.filter(t => d.is_ceo || !ceoOnly.includes(t[0])).map(t => [t[0], t]));
+  if (S.staffTab === "site") S.staffTab = "rules";
   if (!T[S.staffTab]) S.staffTab = "reviews";
   const groupOf = k => (GROUPS.find(([, ks]) => ks.includes(k)) || GROUPS[0])[0];
   const cur = groupOf(S.staffTab);
   const gCount = ks => ks.reduce((n, k) => n + (T[k]?.[2] || 0), 0);
   $("#staffRoot").innerHTML = `<div class="profile-bar"><h1>Staff</h1><span class="muted">Running the airline. Only staff accounts can see this area.</span></div>
-    <div class="staff-groups" role="tablist">${GROUPS.map(([g, ks]) => `<button role="tab" data-sg="${g}" aria-selected="${g === cur}">${g}${gCount(ks) ? `<span class="count">${gCount(ks)}</span>` : ""}</button>`).join("")}</div>
-    <div class="staff-tabs" role="tablist">${GROUPS.find(([g]) => g === cur)[1].map(k => T[k]).filter(Boolean).map(([k, t, n]) => `<button role="tab" data-st="${k}" aria-selected="${S.staffTab === k}">${t}${n ? `<span class="count">${n}</span>` : ""}</button>`).join("")}</div>
+    <div class="staff-groups" aria-label="Staff categories" role="tablist">${GROUPS.map(([g, ks]) => `<button role="tab" data-sg="${g}" aria-selected="${g === cur}">${g}${gCount(ks) ? `<span class="count">${gCount(ks)}</span>` : ""}</button>`).join("")}</div>
+    <div class="staff-tabs" aria-label="Staff sections" role="tablist">${GROUPS.find(([g]) => g === cur)[1].map(k => T[k]).filter(Boolean).map(([k, t, n]) => `<button role="tab" data-st="${k}" aria-selected="${S.staffTab === k}">${t}${n ? `<span class="count">${n}</span>` : ""}</button>`).join("")}</div>
     <div id="staffBody"></div>`;
   document.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { const ks = GROUPS.find(([g]) => g === b.dataset.sg)[1]; S.staffTab = ks.find(k => T[k]?.[2]) || ks.find(k => T[k]) || ks[0]; renderStaff(); });
   document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { S.staffTab = b.dataset.st; renderStaff(); });
-  ({ ceo: staffCeo, market: staffMarket, complaints: staffComplaints, roles: staffRoles, reports: staffProblemReports, flightops: staffFlightOps, hoppie: staffHoppieCenter, exceptions: staffOpsExceptions, health: staffOperationsHealth, networkdashboard: staffNetworkDashboard, usage: staffUsage, campaigns: staffCargoCampaigns, relief: staffRelief, cargostock: staffCargoStock, reviews: staffReviews, applications: staffApps, transfers: staffTransfers, activity: staffActivity, engagement: staffEngagement, roster: staffRoster, support: staffPilotSupport, news: staffNews, mx: staffMx, types: staffTypes, autoferry: staffAutomatedOperations, pphotos: staffPartnerPhotos, airframes: staffAirframes, events: staffEvents, site: staffSite, fuel: staffFuel })[S.staffTab]();
+  for (const tab of document.querySelectorAll("#staffRoot [role=tab]")) {
+    tab.onkeydown = e => {
+      const buttons = [...tab.parentElement.querySelectorAll("button")];
+      const i = buttons.indexOf(tab);
+      const index = {ArrowRight: i+1, ArrowLeft: i-1, Home: 0, End: buttons.length-1}[e.key];
+      if (index == null) return;
+      e.preventDefault();
+      const attr = tab.hasAttribute("data-sg") ? "data-sg" : "data-st";
+      buttons[(index + buttons.length) % buttons.length].click();
+      document.querySelector(`#staffRoot [${attr}][aria-selected=true]`)?.focus();
+    };
+  }
+  ({ ceo: staffCeo, market: staffMarket, complaints: staffComplaints, roles: staffRoles, reports: staffProblemReports, flightops: staffFlightOps, hoppie: staffHoppieCenter, exceptions: staffOpsExceptions, health: staffOperationsHealth, networkdashboard: staffNetworkDashboard, usage: staffUsage, campaigns: staffCargoCampaigns, relief: staffRelief, cargostock: staffCargoStock, reviews: staffReviews, applications: staffApps, transfers: staffTransfers, activity: staffActivity, engagement: staffEngagement, roster: staffRoster, support: staffPilotSupport, news: staffNews, mx: staffMx, types: staffTypes, autoferry: staffAutomatedOperations, pphotos: staffPartnerPhotos, airframes: staffAirframes, events: staffEvents, fuel: staffFuel,
+    zones: staffConfigZones,
+    economics: staffConfigEconomics,
+    networks: staffConfigNetworks,
+    hoppieSettings: staffConfigHoppie,
+    si: staffConfigSi,
+    discord: staffConfigDiscord,
+    group: staffConfigGroup,
+    bridge: staffConfigBridge,
+    home: staffConfigHome,
+    email: staffConfigEmail,
+    letters: staffConfigLetters,
+    alliances: staffConfigAlliances,
+    rules: staffConfigRules,
+    backups: staffConfigBackups })[S.staffTab]();
 }
 async function staffPilotSupport() {
   const host = $("#staffBody");
@@ -631,9 +681,9 @@ function staffApps() {
                      : (m.sent ? `Application declined. Letter sent to ${m.to}.` : "Application declined."));
     loadStaff();
     if (!m.sent) {
-      const why = { no_mail: "PAC's email account isn't set up yet, so this letter wasn't sent. Set it up under <b>Staff › Site and rules › Email</b> and PAC will send future letters the moment you approve someone.",
+      const why = { no_mail: "PAC's email account isn't set up yet, so this letter wasn't sent. Set it up under <b>Staff › Website & Communications › Email</b> and PAC will send future letters the moment you approve someone.",
                     no_address: "This applicant didn't give an email address, so there's nobody to send to.",
-                    off: r.pilot_id ? "Automatic sending is switched off for welcome letters (Staff › Site and rules › Email)." : "Decline letters aren't sent automatically. Send this one yourself, or switch it on under Staff › Site and rules › Email." }[m.why]
+                    off: r.pilot_id ? "Automatic sending is switched off for welcome letters (Staff › Website & Communications › Email)." : "Decline letters aren't sent automatically. Send this one yourself, or switch it on under Staff › Website & Communications › Email." }[m.why]
                   || (m.error ? `PAC tried to send this letter but the mail server refused: ${esc(m.error)}` : "");
       if (r.pilot_id) openLetter("accepted", { pid: r.pilot_id, why }); else openLetter("rejected", { name: r.name, email: r.email, reason: r.reason, why });
     }
@@ -938,106 +988,33 @@ async function staffEvents(edit, host = $("#staffBody")) {
     await api("/api/staff/events/" + encodeURIComponent(b.dataset.evDel), { method: "DELETE" }); reload(); refreshCore();
   });
 }
-function staffSite() {
-  const r = S.staff.rules, st = S.staff.site;
-  $("#staffBody").innerHTML = `<div class="two-col" style="align-items:start">
-    <section class="panel" style="padding:4px 20px 12px"><h2 style="padding:14px 0 0">Airline rules</h2>
+function staffPanel(content) {
+  const host = $("#staffBody");
+  host.innerHTML = `<section class="panel staff-config">${content}</section>`;
+  return selector => host.querySelector(selector);
+}
+
+function staffConfigRules() {
+  const r = S.staff.rules;
+  staffPanel(`<h2>Airline rules</h2>
       <p class="muted" style="font-size:13px;margin:4px 0">Changes to these switches save automatically.</p>
+      <h3>Aircraft and pilot positioning</h3>
       <label class="switch-row"><input type="checkbox" data-rule="enforce_airframes" ${r.enforce_airframes ? "checked" : ""}><span><b>Airframes must be at the departure airport</b><br><span class="muted" style="font-size:13px">Pilots fly the aircraft that's physically there, or ferry one in first. Off: any available airframe of the type can be used, and it moves to wherever it lands.</span></span></label>
-      <label class="switch-row"><input type="checkbox" data-rule="reuse_pilot_ids" ${r.reuse_pilot_ids ? "checked" : ""}><span><b>Reuse pilot IDs <span class="tag amber">Testing</span></b><br><span class="muted" style="font-size:13px">While this is on, a removed pilot's ID is given to the next pilot, so you can test joining over and over. <b>Turn it off before PAC goes live</b>, or a new pilot could inherit an old pilot's ID.</span></span></label>
-      <label class="switch-row"><input type="checkbox" data-rule="require_type_ratings" ${r.require_type_ratings ? "checked" : ""}><span><b>Type ratings required</b><br><span class="muted" style="font-size:13px">Pilots need the type rating for an aircraft family before flying it (earned with a short checkride; types already flown count).</span></span></label>
-      <label class="switch-row"><input type="checkbox" data-rule="shop_enabled" ${r.shop_enabled !== false ? "checked" : ""}><span><b>PAC shop open</b><br><span class="muted" style="font-size:13px">Pilots can spend wallet money on patches, frames, jumpseat passes, aircraft repositions and naming rights. Closing it keeps what they've already bought.</span></span></label>
-      <label class="switch-row"><input type="checkbox" data-rule="live_map_public" ${r.live_map_public ? "checked" : ""}><span><b>Live map on the public site</b><br><span class="muted" style="font-size:13px">Visitors can watch PAC flights on the live map (flight numbers, aircraft and routes; never pilots' names). Members always see it.</span></span></label>
       <label class="switch-row"><input type="checkbox" data-rule="enforce_pilot_location" ${r.enforce_pilot_location ? "checked" : ""}><span><b>Pilots fly from where they are</b><br><span class="muted" style="font-size:13px">A pilot's location is where their last flight ended. To fly from anywhere else they jumpseat there, paid from their wallet.</span></span></label>
+      <label class="switch-row"><input type="checkbox" data-rule="allow_ground_reposition" ${r.allow_ground_reposition ? "checked" : ""}><span><b>Allow ground repositioning</b><br><span class="muted" style="font-size:13px">GSX or slew moves on the ground are logged but not penalized.</span></span></label>
+      <h3>Training and progression</h3>
+      <label class="switch-row"><input type="checkbox" data-rule="require_type_ratings" ${r.require_type_ratings ? "checked" : ""}><span><b>Type ratings required</b><br><span class="muted" style="font-size:13px">Pilots need the type rating for an aircraft family before flying it (earned with a short checkride; types already flown count).</span></span></label>
       <label class="switch-row"><input type="checkbox" data-rule="direct_entry_checkrides" ${r.direct_entry_checkrides !== false ? "checked" : ""}><span><b>Direct entry type checkrides</b><br><span class="muted" style="font-size:13px">Experienced pilots can take any type checkride regardless of rank or hours. An accepted passing report unlocks that family for line flights. Rank and pay keep their existing progression rules. Turning this off restores rank-based access.</span></span></label>
+      <label class="switch-row"><input type="checkbox" data-rule="enforce_ranks" ${r.enforce_ranks ? "checked" : ""}><span><b>Enforce rank limits</b><br><span class="muted" style="font-size:13px">Pilots can only book aircraft their rank has unlocked, and must pass the checkride before flying the line.</span></span></label>
+      <h3>Flight dispatch and cargo</h3>
       <label class="switch-row"><input type="checkbox" data-rule="volumetric_loading" ${r.volumetric_loading ? "checked" : ""}><span><b>Volumetric loading <span class="tag amber">New</span></b><br><span class="muted" style="font-size:13px">Flights carry only what physically fits in the hold. Light, bulky freight (e-commerce, garments, flowers) fills the aircraft before its weight limit, so those flights load less weight, and PAC's contract price uses chargeable weight so a full hold still pays. Off: loads are planned by weight alone.</span></span></label>
       <label class="switch-row"><input type="checkbox" data-rule="directional_cargo_demand" ${r.directional_cargo_demand ? "checked" : ""}><span><b>Directional cargo demand</b><br><span class="muted" style="font-size:13px">Scheduled cargo varies by day and direction. Eligible live missions use the same regional demand factors. Requires volumetric loading.</span></span></label>
       <label class="switch-row"><input type="checkbox" data-rule="require_release_signature" ${r.require_release_signature === true ? "checked" : ""}><span><b>Captain signs the release</b><br><span class="muted" style="font-size:13px">Pilots review and sign the dispatch release (and the NOTOC when dangerous goods are on board) before PAC ACARS will start the flight.</span></span></label>
-      <label class="switch-row"><input type="checkbox" data-rule="enforce_ranks" ${r.enforce_ranks ? "checked" : ""}><span><b>Enforce rank limits</b><br><span class="muted" style="font-size:13px">Pilots can only book aircraft their rank has unlocked, and must pass the checkride before flying the line.</span></span></label>
-      <label class="switch-row"><input type="checkbox" data-rule="allow_ground_reposition" ${r.allow_ground_reposition ? "checked" : ""}><span><b>Allow ground repositioning</b><br><span class="muted" style="font-size:13px">GSX or slew moves on the ground are logged but not penalized.</span></span></label>
-      <h2 style="padding:14px 0 0">Economics</h2>
-      <div class="grid2" style="margin:6px 0 10px">
-        <div class="field"><label for="ec_fuel">Manual fuel price / fallback (USD per US gal)</label><input id="ec_fuel" type="number" step="0.01" min="0.5" max="10" value="${S.settings.fuel_price_gal ?? 2.85}"></div>
-        <div class="field"><label for="ec_cap">Starting capital (USD)</label><input id="ec_cap" type="number" step="100000" min="0" value="${S.settings.starting_capital ?? 25000000}"></div>
-        <div class="field"><label for="ec_reservation">Dedicated charter floor (% of planned aircraft cost)</label><input id="ec_reservation" type="number" step="any" min="0" value="${esc(Number(((S.settings.charter_reservation_factor ?? 0.95) * 100).toFixed(4)))}"></div>
-      </div>
-      <button class="btn small" type="button" id="ecSave">Save economics</button>
-      <h2 style="padding:14px 0 0">Flying online</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">The ICAO code PAC flights are filed under on VATSIM and IVAO, and in SimBrief. PAC itself is Polar Air Cargo's code, so the networks see PAC flights as ${esc(filingIcao())}9613, spoken “Pagani 9613”. The website keeps showing PAC9613.</p>
-      <div class="row" style="align-items:flex-end;gap:10px;margin:0 0 6px"><div class="field" style="margin:0"><label for="filingIcao">Network ICAO code</label><input id="filingIcao" maxlength="3" value="${esc(filingIcao())}" style="width:90px;text-transform:uppercase"></div>
-        <button class="btn small" type="button" id="filingSave">Save</button></div>
-      <h3 style="margin:14px 0 4px;font-size:15px">VATSIM logo</h3>
-      <p class="muted" style="font-size:13px;margin:0 0 8px">VATSIM's virtual airline policy (section 8.4) requires the VATSIM logo on the home page, linked to www.vatsim.net, <b>before</b> you apply, so switch this on when you're getting ready to apply. The home page section is titled "Online networks" and says only that PAC pilots fly there, so it doesn't claim a partnership PAC doesn't have yet. PAC includes the official full-color logo from VATSIM's public logo pack. If VATSIM updates its logo, download the new pack from <a href="https://vats.im/logo" target="_blank" rel="noopener">vats.im/logo</a> and upload the no-tagline version (PNG, WebP or SVG) here.</p>
-      <label class="switch-row" style="margin:0 0 8px"><input type="checkbox" id="vatsimShow" ${S.settings?.vatsim_partner_section ? "checked" : ""}><span><b>Show the VATSIM partner section on the home page</b><br><span class="muted" style="font-size:13px">Required by VATSIM before applying.</span></span></label>
-      <div class="row" id="netLogoBox" style="align-items:center;gap:12px;margin:0 0 6px"></div>
-      <h3 style="margin:14px 0 4px;font-size:15px">IVAO logo</h3>
-      <p class="muted" style="font-size:13px;margin:0 0 8px">IVAO asks certified virtual airlines to show the IVAO Virtual Airline logo they provide on the home page, linked to ivao.aero. Upload the file IVAO sends you (PNG, WebP or SVG), then switch the section on once IVAO has accepted PAC. Use it exactly as provided: no recoloring, cropping or added background.</p>
-      <label class="switch-row" style="margin:0 0 8px"><input type="checkbox" id="ivaoShow" ${S.settings?.ivao_partner_section ? "checked" : ""}><span><b>Show the IVAO logo on the home page</b><br><span class="muted" style="font-size:13px">Only once IVAO has accepted PAC, or when IVAO asks for it as part of the review.</span></span></label>
-      <div class="row" id="ivaoLogoBox" style="align-items:center;gap:12px;margin:0 0 6px"></div>
-      <h2 style="padding:14px 0 0">Backups</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">The logbook, roster, airframes, profile and settings are copied automatically every time ACARS starts. The last 14 copies are kept.</p>
-      <div id="backupList" class="muted" style="font-size:13px">Loading…</div>
-      <div class="row" style="margin:10px 0 6px"><button class="btn small" type="button" id="backupNow">Back up now</button></div>
-      <h2 style="padding:14px 0 0">Full backup</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">One file with everything that's yours: logbook, settings, profile and photo, home-page text, fleet edits and photos, gallery and sign-in. Keep a copy somewhere safe, or use it to move PAC to another computer or a server.</p>
-      <div class="row" style="margin:0 0 6px"><a class="btn small" href="/api/staff/backup/download" download>Download a full backup</a>
-        <label class="btn ghost small" style="cursor:pointer">Restore from a backup…<input type="file" id="restoreFile" accept=".zip" hidden></label></div>
-      <h2 style="padding:14px 0 0">Email</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC's own mailbox, so letters come from the airline rather than your personal address. Gmail and Outlook need an <b>app password</b>, not your normal one.</p>
-      <div id="mailBox"><span class="muted" style="font-size:13px">Loading…</span></div>
-      <h2 style="padding:14px 0 0">SayIntentions.AI</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC is in the SayIntentions.AI Virtual Airline Alliance. With PAC's VA-Link key, each pilot's AI dispatcher, cabin crew and co-pilot are told about their PAC flight whenever they book or change one.</p>
-      <div id="siBox"></div>
-      <h2 style="padding:14px 0 0">Discord</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">Post departures and arrivals to a Discord channel. In Discord: channel settings › Integrations › Webhooks › New Webhook › Copy Webhook URL, and paste it here.</p>
-      <div id="discordBox"><span class="muted" style="font-size:13px">Loading…</span></div>
-      <h2 style="padding:14px 0 0">Discord bot</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC Operations, PAC's own bot: <code>/flights</code>, <code>/live</code>, <code>/pilot</code> and <code>/link</code>, rank roles for linked pilots, and posts for accepted PIREPs, promotions, new pilots and shop purchases. It runs on the server next to PAC (see deploy/DEPLOY.md, section 10).</p>
-      <div id="botBox"></div>
-      <h2 style="padding:14px 0 0">Conflict zones</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">Airspace a US cargo carrier wouldn't fly into or over. <b>Restricted</b>: flights stay on the board, but one that departs from, lands in or is planned to that country is rejected automatically, and one whose track crosses it goes to PIREP review. <b>Caution</b>: allowed, with hazard pay on top of flight pay. The list starts from the FAA's rules for US operators and Russia (closed to US carriers); change any area as the real world changes.</p>
-      <div id="zoneBox"><span class="muted" style="font-size:13px">Loading…</span></div>
-      <h2 style="padding:14px 0 0">Pagani Aviation Group</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">The group hub reads PAC's roster, hours and Anchorage arrivals from a private feed, and adds each pilot's Pagani Remote Aviation hours. Names, ranks, hours and flights are shared; emails, Discord, network IDs and wallets never are. Tick <b>PRA</b> in Pilots for anyone cleared to fly the Kodiak.</p>
-      <div id="groupBox"><span class="muted" style="font-size:13px">Loading…</span></div>
-      <h2 style="padding:14px 0 0">Interline Bridge</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">When a PAC flight into one of PRA's gateways (Anchorage, Athens, Port Moresby, Boise or Keflavík) is accepted, the freight it carried for PRA's strips is handed to the Interline Bridge. PRA picks it up there, flies it on, and marks it delivered; the status comes back here. Nothing else about PAC is shared.</p>
-      <div id="bridgeBox"><span class="muted" style="font-size:13px">Loading…</span></div>
-      <h2 style="padding:14px 0 0">Loadsheet to the cockpit (Hoppie's ACARS)</h2>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC Load Control sends the loadsheet to the aircraft as <b>PACLD</b>. Paste PAC's Hoppie logon code here. It's kept on the server only and is never shown again.</p>
-      <div id="hoppieBox"><span class="muted" style="font-size:13px">Loading…</span></div>
-    </section>
-    <form class="panel" id="siteForm" style="padding:4px 20px 18px;display:flex;flex-direction:column;gap:12px"><h2 style="padding:14px 0 0;margin:0">Home page text</h2>
-      ${[["tagline", "Headline", 1], ["intro", "Introduction", 3], ["story", "PAC story", 7], ["recruiting", "Recruiting message", 3]].map(([k, l, rows]) =>
-        `<div class="field"><label for="site_${k}">${l}</label><textarea id="site_${k}" name="${k}" rows="${rows}" style="width:100%;border:1px solid var(--line);border-radius:3px;padding:8px 10px;font-family:var(--font);font-size:14px">${esc(st[k])}</textarea></div>`).join("")}
-      <h2 style="padding:14px 0 0;margin:0">Letters and links</h2>
-      <p class="muted" style="font-size:13px;margin:0">Used in the letters PAC writes to applicants and in sign-in links.</p>
-      ${[["public_url", "Website address pilots use", "https://fly.paganiaircargo.com"], ["discord_invite", "Discord invite", "https://discord.gg/…"], ["discord_widget", "Discord server ID (live widget on the home page; blank hides it)", "Paste the server ID or Discord's widget code"],
-         ["letters_from", "Letters signed by", "Capt. Joseph Pagani"]].map(([k, l, ph]) =>
-        `<div class="field"><label for="site_${k}">${l}</label><input id="site_${k}" name="${k}" placeholder="${ph}" value="${esc(st?.[k] || "")}" style="width:100%;border:1px solid var(--line);border-radius:3px;padding:8px 10px;font:inherit;background:var(--white);color:var(--ink)"></div>`).join("")}
-      <h2 style="padding:14px 0 0;margin:0">Alliances</h2>
-      <label class="field" style="display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="site_interline_badge" name="interline_badge" ${st?.interline_badge ? "checked" : ""}> <span>Show the “Founding Member of Interline Freight Partners” badge in the site footer</span></label>
-      <div class="row"><button class="btn" type="submit">Save home page and letters</button>
-        <button class="btn ghost small" type="button" id="previewAccept">Preview the welcome letter</button></div></form></div>`;
-  loadMailBox();
-  renderSiBox();
-  renderBotBox();
-  renderZoneBox();
-  loadDiscordBox();
-  renderGroupBox();
-  renderBridgeBox();
-  if ($("#previewAccept")) $("#previewAccept").onclick = () => openLetter("accepted", { pid: S.me?.id });
-  if ($("#restoreFile")) $("#restoreFile").onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    if (!confirm(`Restore PAC from ${f.name}? Everything is replaced with what's in the backup. Your current data is backed up first, so this can be undone.`)) { e.target.value = ""; return; }
-    const fd = new FormData(); fd.append("backup", f);
-    toast("Restoring…");
-    const res = await fetch("/api/staff/backup/restore", { method: "POST", body: fd });
-    const r = await res.json().catch(() => ({ error: `Restore failed (HTTP ${res.status}).` }));
-    if (!res.ok) { toast(r.error, 9000); e.target.value = ""; return; }
-    alert(`Restored. Your previous data was saved as ${r.safety_backup} in the backups list. The page will now reload; you may need to sign in again.`);
-    location.reload();
-  };
+      <h3>General airline configuration</h3>
+      <label class="switch-row"><input type="checkbox" data-rule="shop_enabled" ${r.shop_enabled !== false ? "checked" : ""}><span><b>PAC shop open</b><br><span class="muted" style="font-size:13px">Pilots can spend wallet money on patches, frames, jumpseat passes, aircraft repositions and naming rights. Closing it keeps what they've already bought.</span></span></label>
+      <label class="switch-row"><input type="checkbox" data-rule="live_map_public" ${r.live_map_public ? "checked" : ""}><span><b>Live map on the public site</b><br><span class="muted" style="font-size:13px">Visitors can watch PAC flights on the live map (flight numbers, aircraft and routes; never pilots' names). Members always see it.</span></span></label>
+      <h3>Development and testing</h3>
+      <label class="switch-row"><input type="checkbox" data-rule="reuse_pilot_ids" ${r.reuse_pilot_ids ? "checked" : ""}><span><b>Reuse pilot IDs <span class="tag amber">Testing</span></b><br><span class="muted" style="font-size:13px">While this is on, a removed pilot's ID is given to the next pilot, so you can test joining over and over. <b>Turn it off before PAC goes live</b>, or a new pilot could inherit an old pilot's ID.</span></span></label>`);
   document.querySelectorAll("[data-rule]").forEach(el => el.onchange = async () => {
     const enabled = el.checked;
     el.disabled = true;
@@ -1054,83 +1031,221 @@ function staffSite() {
       el.disabled = false;
     }
   });
-  const showBackups = r => { $("#backupList").innerHTML = `<div>Folder: <span style="font-family:var(--mono);font-size:12px">${esc(r.folder)}</span></div>` +
-    (r.backups.length ? `<ul style="margin:6px 0 0;padding-left:18px">${r.backups.slice(0, 6).map(b => `<li>${esc(b.name)} · ${fmt(b.size_kb)} KB</li>`).join("")}</ul>${r.backups.length > 6 ? `<div>…and ${r.backups.length - 6} older</div>` : ""}` : "<div>No backups yet.</div>") +
-    `<div style="margin-top:6px">To restore, close ACARS and copy the files from a backup folder back into <span style="font-family:var(--mono);font-size:12px">data</span>.</div>`; };
-  api("/api/staff/backups").then(showBackups).catch(() => {});
+}
+
+function staffConfigEconomics() {
+  const find = staffPanel(`<h2>General economics</h2>
+      <div class="grid2" style="margin:6px 0 10px">
+        <div class="field"><label for="ec_cap">Starting capital (USD)</label><input id="ec_cap" type="number" step="100000" min="0" value="${S.settings.starting_capital ?? 25000000}"></div>
+        <div class="field"><label for="ec_reservation">Dedicated charter floor (% of planned aircraft cost)</label><input id="ec_reservation" type="number" step="any" min="0" value="${esc(Number(((S.settings.charter_reservation_factor ?? 0.95) * 100).toFixed(4)))}"></div>
+      </div>
+      <button class="btn small" type="button" id="ecSave">Save economics</button>
+      <p>Manage the manual benchmark and airport prices in <button class="btn small ghost" id="openFuel">Fuel economy</button>.</p>`);
+  find("#ecSave").onclick = async () => {
+    try {
+      S.settings = await api("/api/settings", { method: "POST", body: {
+        starting_capital: Number(find("#ec_cap").value) || 0, charter_reservation_factor: find("#ec_reservation").valueAsNumber / 100 } });
+      toast("Economics saved.");
+    } catch (e) { toast(e.message); }
+  };
+  find("#openFuel").onclick = () => { S.staffTab = "fuel"; renderStaff(); };
+}
+
+function staffConfigNetworks() {
+  const find = staffPanel(`<h2>Online networks</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">The ICAO code PAC flights are filed under on VATSIM and IVAO, and in SimBrief. PAC itself is Polar Air Cargo's code, so the networks see PAC flights as ${esc(filingIcao())}9613, spoken “Pagani 9613”. The website keeps showing PAC9613.</p>
+      <div class="row" style="align-items:flex-end;gap:10px;margin:0 0 6px"><div class="field" style="margin:0"><label for="filingIcao">Network ICAO code</label><input id="filingIcao" maxlength="3" value="${esc(filingIcao())}" style="width:90px;text-transform:uppercase"></div>
+        <button class="btn small" type="button" id="filingSave">Save</button></div>
+      <h3 style="margin:14px 0 4px;font-size:15px">VATSIM logo</h3>
+      <p class="muted" style="font-size:13px;margin:0 0 8px">VATSIM's virtual airline policy (section 8.4) requires the VATSIM logo on the home page, linked to www.vatsim.net, <b>before</b> you apply, so switch this on when you're getting ready to apply. The home page section is titled "Online networks" and says only that PAC pilots fly there, so it doesn't claim a partnership PAC doesn't have yet. PAC includes the official full-color logo from VATSIM's public logo pack. If VATSIM updates its logo, download the new pack from <a href="https://vats.im/logo" target="_blank" rel="noopener">vats.im/logo</a> and upload the no-tagline version (PNG, WebP or SVG) here.</p>
+      <label class="switch-row" style="margin:0 0 8px"><input type="checkbox" id="vatsimShow" ${S.settings?.vatsim_partner_section ? "checked" : ""}><span><b>Show the VATSIM partner section on the home page</b><br><span class="muted" style="font-size:13px">Required by VATSIM before applying.</span></span></label>
+      <div class="row" id="netLogoBox" style="align-items:center;gap:12px;margin:0 0 6px"></div>
+      <h3 style="margin:14px 0 4px;font-size:15px">IVAO logo</h3>
+      <p class="muted" style="font-size:13px;margin:0 0 8px">IVAO asks certified virtual airlines to show the IVAO Virtual Airline logo they provide on the home page, linked to ivao.aero. Upload the file IVAO sends you (PNG, WebP or SVG), then switch the section on once IVAO has accepted PAC. Use it exactly as provided: no recoloring, cropping or added background.</p>
+      <label class="switch-row" style="margin:0 0 8px"><input type="checkbox" id="ivaoShow" ${S.settings?.ivao_partner_section ? "checked" : ""}><span><b>Show the IVAO logo on the home page</b><br><span class="muted" style="font-size:13px">Only once IVAO has accepted PAC, or when IVAO asks for it as part of the review.</span></span></label>
+      <div class="row" id="ivaoLogoBox" style="align-items:center;gap:12px;margin:0 0 6px"></div>`);
   const drawNetLogo = (url, uploaded) => {
-    $("#netLogoBox").innerHTML = (url ? `<span class="net-logo" style="padding:10px 16px"><img src="${esc(url)}" alt="VATSIM" style="height:40px"></span>
+    find("#netLogoBox").innerHTML = (url ? `<span class="net-logo" style="padding:10px 16px"><img src="${esc(url)}" alt="VATSIM" style="height:40px"></span>
         <span class="muted" style="font-size:13px">${uploaded ? "Your uploaded file" : "Built in"}</span>` : "")
       + `<label class="btn ghost small" style="cursor:pointer">Replace<input type="file" id="netLogoFile" accept="image/png,image/webp,image/svg+xml" hidden></label>`
       + (uploaded ? `<button class="btn ghost small" type="button" id="netLogoDel">Use the built-in logo</button>` : "");
-    $("#netLogoFile").onchange = async e => {
+    find("#netLogoFile").onchange = async e => {
       const file = e.target.files[0]; if (!file) return;
       const fd = new FormData(); fd.append("file", file);
       try { const r = await fetch("/api/staff/network-logo", { method: "POST", body: fd }); const d = await r.json(); if (!r.ok) throw new Error(d.error);
         drawNetLogo(d.logos.vatsim, true); toast("VATSIM logo replaced. It's now on the home page."); } catch (err) { toast(err.message); }
     };
-    if ($("#netLogoDel")) $("#netLogoDel").onclick = async () => {
+    if (find("#netLogoDel")) find("#netLogoDel").onclick = async () => {
       if (!confirm("Go back to the built-in VATSIM logo?")) return;
       drawNetLogo((await api("/api/staff/network-logo", { method: "DELETE" })).logos.vatsim, false); toast("Back to the built-in VATSIM logo.");
     };
   };
   const drawIvaoLogo = url => {
-    $("#ivaoLogoBox").innerHTML = (url ? `<span class="net-logo" style="padding:10px 16px"><img src="${esc(url)}" alt="IVAO" style="height:40px"></span>` : `<span class="muted" style="font-size:13px">No IVAO logo uploaded yet.</span>`)
+    find("#ivaoLogoBox").innerHTML = (url ? `<span class="net-logo" style="padding:10px 16px"><img src="${esc(url)}" alt="IVAO" style="height:40px"></span>` : `<span class="muted" style="font-size:13px">No IVAO logo uploaded yet.</span>`)
       + `<label class="btn ghost small" style="cursor:pointer">${url ? "Replace" : "Upload the IVAO logo"}<input type="file" id="ivaoLogoFile" accept="image/png,image/webp,image/svg+xml" hidden></label>`
       + (url ? `<button class="btn ghost small" type="button" id="ivaoLogoDel">Remove</button>` : "");
-    $("#ivaoLogoFile").onchange = async e => {
+    find("#ivaoLogoFile").onchange = async e => {
       const file = e.target.files[0]; if (!file) return;
       const fd = new FormData(); fd.append("file", file);
       try { const r = await fetch("/api/staff/network-logo?net=ivao", { method: "POST", body: fd }); const d = await r.json(); if (!r.ok) throw new Error(d.error);
         drawIvaoLogo(d.logos.ivao); toast("IVAO logo uploaded."); } catch (err) { toast(err.message); }
     };
-    if ($("#ivaoLogoDel")) $("#ivaoLogoDel").onclick = async () => {
+    if (find("#ivaoLogoDel")) find("#ivaoLogoDel").onclick = async () => {
       if (!confirm("Remove the IVAO logo?")) return;
       drawIvaoLogo((await api("/api/staff/network-logo?net=ivao", { method: "DELETE" })).logos.ivao); toast("IVAO logo removed.");
     };
   };
   api("/api/va/home").then(h => { drawNetLogo(h.network_logos?.vatsim, h.network_logos?.vatsim_uploaded); drawIvaoLogo(h.network_logos?.ivao); }).catch(() => { drawNetLogo(null); drawIvaoLogo(null); });
-  $("#ivaoShow").onchange = async e => {
+  find("#ivaoShow").onchange = async e => {
     try { S.settings = await api("/api/settings", { method: "POST", body: { ivao_partner_section: e.target.checked } });
       toast(e.target.checked ? "The IVAO logo is on the home page (once uploaded)." : "The IVAO logo is hidden."); }
     catch (err) { e.target.checked = !e.target.checked; toast(err.message); }
   };
-  $("#vatsimShow").onchange = async e => {
+  find("#vatsimShow").onchange = async e => {
     try { S.settings = await api("/api/settings", { method: "POST", body: { vatsim_partner_section: e.target.checked } });
       toast(e.target.checked ? "The VATSIM partner section is on the home page." : "The VATSIM partner section is hidden."); }
     catch (err) { e.target.checked = !e.target.checked; toast(err.message); }
   };
-  $("#filingSave").onclick = async () => {
-    const code = $("#filingIcao").value.trim().toUpperCase();
+  find("#filingSave").onclick = async () => {
+    const code = find("#filingIcao").value.trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(code)) { toast("The network code is three letters, like PGI."); return; }
     try { S.settings = await api("/api/settings", { method: "POST", body: { filing_icao: code } }); toast(`PAC flights now file as ${code} on VATSIM and IVAO.`); }
     catch (e) { toast(e.message); }
   };
-  $("#ecSave").onclick = async () => {
-    try {
-      S.settings = await api("/api/settings", { method: "POST", body: { fuel_price_gal: $("#ec_fuel").valueAsNumber,
-        starting_capital: Number($("#ec_cap").value) || 0, charter_reservation_factor: $("#ec_reservation").valueAsNumber / 100 } });
-      toast("Economics saved.");
-    } catch (e) { toast(e.message); }
+}
+
+function staffConfigBackups() {
+  const find = staffPanel(`<h2>Backups &amp; recovery</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">The logbook, roster, airframes, profile and settings are copied automatically every time ACARS starts. The last 14 copies are kept.</p>
+      <div id="backupList" class="muted" style="font-size:13px">Loading…</div>
+      <div class="row" style="margin:10px 0 6px"><button class="btn small" type="button" id="backupNow">Back up now</button></div>
+      <h2 style="padding:14px 0 0">Full backup</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">One file with everything that's yours: logbook, settings, profile and photo, home-page text, fleet edits and photos, gallery and sign-in. Keep a copy somewhere safe, or use it to move PAC to another computer or a server.</p>
+      <div class="row" style="margin:0 0 6px"><a class="btn small" href="/api/staff/backup/download" download>Download a full backup</a>
+        <label class="btn ghost small" style="cursor:pointer">Restore from a backup…<input type="file" id="restoreFile" accept=".zip" hidden></label></div>`);
+  if (find("#restoreFile")) find("#restoreFile").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!confirm(`Restore PAC from ${f.name}? Everything is replaced with what's in the backup. Your current data is backed up first, so this can be undone.`)) { e.target.value = ""; return; }
+    const fd = new FormData(); fd.append("backup", f);
+    toast("Restoring…");
+    const res = await fetch("/api/staff/backup/restore", { method: "POST", body: fd });
+    const r = await res.json().catch(() => ({ error: `Restore failed (HTTP ${res.status}).` }));
+    if (!res.ok) { toast(r.error, 9000); e.target.value = ""; return; }
+    alert(`Restored. Your previous data was saved as ${r.safety_backup} in the backups list. The page will now reload; you may need to sign in again.`);
+    location.reload();
   };
-  $("#backupNow").onclick = async () => { try { const r = await api("/api/staff/backups", { method: "POST" }); showBackups(r); toast("Backup saved."); } catch (e) { toast(e.message); } };
+  const showBackups = r => { find("#backupList").innerHTML = `<div>Folder: <span style="font-family:var(--mono);font-size:12px">${esc(r.folder)}</span></div>` +
+    (r.backups.length ? `<ul style="margin:6px 0 0;padding-left:18px">${r.backups.slice(0, 6).map(b => `<li>${esc(b.name)} · ${fmt(b.size_kb)} KB</li>`).join("")}</ul>${r.backups.length > 6 ? `<div>…and ${r.backups.length - 6} older</div>` : ""}` : "<div>No backups yet.</div>") +
+    `<div style="margin-top:6px">To restore, close ACARS and copy the files from a backup folder back into <span style="font-family:var(--mono);font-size:12px">data</span>.</div>`; };
+  api("/api/staff/backups").then(showBackups).catch(e => { find("#backupList").textContent = e.message; });
+  find("#backupNow").onclick = async () => { try { const r = await api("/api/staff/backups", { method: "POST" }); showBackups(r); toast("Backup saved."); } catch (e) { toast(e.message); } };
+}
+
+function staffConfigHoppie() {
+  const find = staffPanel(`<h2>Loadsheet to the cockpit (Hoppie's ACARS)</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC Load Control sends the loadsheet to the aircraft as <b>PACLD</b>. Paste PAC's Hoppie logon code here. It's kept on the server only and is never shown again.</p>
+      <div id="hoppieBox"><span class="muted" style="font-size:13px">Loading…</span></div>`);
   const hoppieBox = async () => {
-    const h = await api("/api/staff/hoppie").catch(() => ({}));
-    $("#hoppieBox").innerHTML = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="tag ${h.configured ? "green" : "amber"}">${h.configured ? "Configured" : "Not set up"}</span>
-      <input type="password" id="hoppieCode" autocomplete="off" placeholder="${h.configured ? "Paste a new code to replace it" : "Hoppie logon code"}" style="max-width:260px">
+    let h;
+    try { h = await api("/api/staff/hoppie"); }
+    catch (e) { find("#hoppieBox").textContent = e.message; return; }
+    find("#hoppieBox").innerHTML = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="tag ${h.configured ? "green" : "amber"}">${h.configured ? "Configured" : "Not set up"}</span>
+      <input type="password" id="hoppieCode" aria-label="Hoppie logon code" autocomplete="off" placeholder="${h.configured ? "Paste a new code to replace it" : "Hoppie logon code"}" style="max-width:260px">
       <button class="btn small" type="button" id="hoppieSave">Save</button>${h.configured ? `<button class="btn ghost small" type="button" id="hoppieClear">Turn off</button>` : ""}</div>`;
-    $("#hoppieSave").onclick = async () => { try { await api("/api/staff/hoppie", { method: "POST", body: { logon: $("#hoppieCode").value } }); toast("Saved."); hoppieBox(); } catch (err) { toast(err.message); } };
-    if ($("#hoppieClear")) $("#hoppieClear").onclick = async () => { await api("/api/staff/hoppie", { method: "POST", body: { logon: "" } }); hoppieBox(); };
+    find("#hoppieSave").onclick = async () => { try { await api("/api/staff/hoppie", { method: "POST", body: { logon: find("#hoppieCode").value } }); toast("Saved."); hoppieBox(); } catch (err) { toast(err.message); } };
+    if (find("#hoppieClear")) find("#hoppieClear").onclick = async () => { await api("/api/staff/hoppie", { method: "POST", body: { logon: "" } }); hoppieBox(); };
   };
-  if ($("#hoppieBox")) hoppieBox();
-  $("#siteForm").onsubmit = async e => {
+  if (find("#hoppieBox")) hoppieBox();
+}
+
+function staffConfigEmail() {
+  staffPanel(`<h2>Email</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC's own mailbox, so letters come from the airline rather than your personal address. Gmail and Outlook need an <b>app password</b>, not your normal one.</p>
+      <div id="mailBox"><span class="muted" style="font-size:13px">Loading…</span></div>`);
+  loadMailBox();
+}
+
+function staffConfigSi() {
+  staffPanel(`<h2>SayIntentions.AI</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC is in the SayIntentions.AI Virtual Airline Alliance. With PAC's VA-Link key, each pilot's AI dispatcher, cabin crew and co-pilot are told about their PAC flight whenever they book or change one.</p>
+      <div id="siBox"></div>`);
+  renderSiBox();
+}
+
+function staffConfigDiscord() {
+  staffPanel(`<h2>Discord</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">Post departures and arrivals to a Discord channel. In Discord: channel settings › Integrations › Webhooks › New Webhook › Copy Webhook URL, and paste it here.</p>
+      <div id="discordBox"><span class="muted" style="font-size:13px">Loading…</span></div>
+      <h2 style="padding:14px 0 0">Discord bot</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">PAC Operations, PAC's own bot: <code>/flights</code>, <code>/live</code>, <code>/pilot</code> and <code>/link</code>, rank roles for linked pilots, and posts for accepted PIREPs, promotions, new pilots and shop purchases. It runs on the server next to PAC (see deploy/DEPLOY.md, section 10).</p>
+      <div id="botBox"></div>`);
+  loadDiscordBox();
+  renderBotBox();
+}
+
+function staffConfigZones() {
+  staffPanel(`<h2>Conflict zones</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">Airspace a US cargo carrier wouldn't fly into or over. <b>Restricted</b>: flights stay on the board, but one that departs from, lands in or is planned to that country is rejected automatically, and one whose track crosses it goes to PIREP review. <b>Caution</b>: allowed, with hazard pay on top of flight pay. The list starts from the FAA's rules for US operators and Russia (closed to US carriers); change any area as the real world changes.</p>
+      <div id="zoneBox"><span class="muted" style="font-size:13px">Loading…</span></div>`);
+  renderZoneBox();
+}
+
+function staffConfigGroup() {
+  staffPanel(`<h2>Pagani Aviation Group</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">The group hub reads PAC's roster, hours and Anchorage arrivals from a private feed, and adds each pilot's Pagani Remote Aviation hours. Names, ranks, hours and flights are shared; emails, Discord, network IDs and wallets never are. Tick <b>PRA</b> in Pilots for anyone cleared to fly the Kodiak.</p>
+      <div id="groupBox"><span class="muted" style="font-size:13px">Loading…</span></div>`);
+  renderGroupBox();
+}
+
+function staffConfigBridge() {
+  staffPanel(`<h2>Interline Bridge</h2>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">When a PAC flight into one of PRA's gateways (Anchorage, Athens, Port Moresby, Boise or Keflavík) is accepted, the freight it carried for PRA's strips is handed to the Interline Bridge. PRA picks it up there, flies it on, and marks it delivered; the status comes back here. Nothing else about PAC is shared.</p>
+      <div id="bridgeBox"><span class="muted" style="font-size:13px">Loading…</span></div>`);
+  renderBridgeBox();
+}
+
+function staffSiteForm(title, fields, preview = false) {
+  const find = staffPanel(`<form id="siteForm"><h2>${esc(title)}</h2>${fields}
+    <div class="row"><button class="btn" type="submit">Save changes</button>
+      ${preview ? '<button class="btn ghost small" type="button" id="previewAccept">Preview the welcome letter</button>' : ""}</div></form>`);
+  if (preview) find("#previewAccept").onclick = () => openLetter("accepted", { pid: S.me?.id });
+  find("#siteForm").onsubmit = async e => {
     e.preventDefault();
-    const body = Object.fromEntries(new FormData(e.target).entries());
-    body.interline_badge = $("#site_interline_badge").checked;   // checkboxes are absent from FormData when off; send the real state
-    S.staff.site = await api("/api/staff/site", { method: "POST", body }); toast("Home page updated.");
+    const form = e.currentTarget;
+    const body = Object.fromEntries(new FormData(form));
+    for (const field of form.querySelectorAll('input[type="checkbox"]')) body[field.name] = field.checked;
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      const saved = await api("/api/staff/site", { method: "POST", body });
+      for (const key of Object.keys(body)) S.staff.site[key] = saved[key];
+      toast(title + " saved.");
+    } catch (err) { toast(err.message); }
+    finally { button.disabled = false; }
   };
 }
 
+function staffConfigHome() {
+  const st = S.staff.site;
+  staffSiteForm("Home page", `
+      ${[["tagline", "Headline", 1], ["intro", "Introduction", 3], ["story", "PAC story", 7], ["recruiting", "Recruiting message", 3]].map(([k, l, rows]) =>
+        `<div class="field"><label for="site_${k}">${l}</label><textarea id="site_${k}" name="${k}" rows="${rows}" style="width:100%;border:1px solid var(--line);border-radius:3px;padding:8px 10px;font-family:var(--font);font-size:14px">${esc(st[k])}</textarea></div>`).join("")}`);
+}
+
+function staffConfigLetters() {
+  const st = S.staff.site;
+  staffSiteForm("Letters and links", `
+      <p class="muted" style="font-size:13px;margin:0">Used in the letters PAC writes to applicants and in sign-in links.</p>
+      ${[["public_url", "Website address pilots use", "https://fly.paganiaircargo.com"], ["discord_invite", "Discord invite", "https://discord.gg/…"], ["discord_widget", "Discord server ID (live widget on the home page; blank hides it)", "Paste the server ID or Discord's widget code"],
+         ["letters_from", "Letters signed by", "Capt. Joseph Pagani"]].map(([k, l, ph]) =>
+        `<div class="field"><label for="site_${k}">${l}</label><input id="site_${k}" name="${k}" placeholder="${ph}" value="${esc(st?.[k] || "")}" style="width:100%;border:1px solid var(--line);border-radius:3px;padding:8px 10px;font:inherit;background:var(--white);color:var(--ink)"></div>`).join("")}`, true);
+}
+
+function staffConfigAlliances() {
+  const st = S.staff.site;
+  staffSiteForm("Alliances", `
+      <label class="field" style="display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="site_interline_badge" name="interline_badge" ${st?.interline_badge ? "checked" : ""}> <span>Show the “Founding Member of Interline Freight Partners” badge in the site footer</span></label>`);
+}
 
 function technicalStopEditor(host, data) {
   const labels = {preferred: "Preferred", standard: "Standard", last_resort: "Last resort", prohibited: "Prohibited"};

@@ -33,7 +33,7 @@ def exercise(app, url, day):
         page.set_default_timeout(12000)
         page.goto("/#staff")
         page.locator("#consentOk").click()
-        page.get_by_role("tab", name="Settings", exact=True).click()
+        page.get_by_role("tab", name="Administration", exact=True).click()
         toggle = page.get_by_role("checkbox", name="Directional cargo demand", exact=False)
         expect(toggle).not_to_be_checked()
         toggle.check()
