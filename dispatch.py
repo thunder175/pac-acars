@@ -767,6 +767,8 @@ DISPATCHERS = ["R. MORALES", "K. OYELARAN", "T. BRANDT", "M. CASTELLANO", "J. WH
 def paperwork(d, fleet, booking=None, notams=None, captain_rank=None, airports=None, dow_override=None):
     """Everything a real release package carries beyond the cargo: limits, the loadsheet figures, dispatcher, SELCAL,
     release validity, minimum fuel and company NOTAMs. Deterministic for a given release, so reprints match."""
+    # Old releases and standalone planners may supply only the captain's name.
+    captain = d["captain"] if isinstance(d.get("captain"), dict) else {}
     rng = random.Random(d.get("release_no", "") + "|paperwork")
     ac = fleet.get(d["aircraft"], {})
     mtow = ac.get("mtow_lbs") or 150000
@@ -848,7 +850,7 @@ def paperwork(d, fleet, booking=None, notams=None, captain_rank=None, airports=N
         "min_release_fuel": min_release, "contingency": contingency,
         "dispatcher": {"name": rng.choice(DISPATCHERS), "cert": f"ADX {rng.randrange(2000000, 3999999)}"},
         "pic_cert": f"ATP {rng.randrange(2000000, 3999999)}", "captain_rank": captain_rank,
-        "selcal": f"{sel[:2]}-{sel[2:]}", "callsign": "PAGANI " + "".join(ch for ch in d["flight"] if ch.isdigit()),
+        "selcal": f"{sel[:2]}-{sel[2:]}", "callsign": captain.get("airline_callsign", "PAGANI") + " " + "".join(ch for ch in d["flight"] if ch.isdigit()),
         "issued_at": issued, "fltplan_filed": "YES" if d.get("ofp_id") else "NO",
         "cost_index": ((booking or {}).get("ofp") or {}).get("cost_index"),
         "erg": {k: {"erg": v[0], "pg": v[1]} for k, v in ERG.items()},

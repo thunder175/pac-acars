@@ -16,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+PAC_STATIONS = True
 STATION = "PACLD"
 URL = "https://www.hoppie.nl/acars/system/connect.html"
 TIMEOUT = 15
@@ -60,7 +61,7 @@ def _file(data_dir):
 
 def logon(data_dir):
     import site_mode
-    if site_mode.staging():
+    if not PAC_STATIONS or site_mode.staging():
         return ""    # the test copy has no Hoppie logon: it must not poll PAC's inbox (taking real requests) or send telexes
     k = os.environ.get("PAC_HOPPIE_LOGON", "").strip()
     if not k:
@@ -72,6 +73,8 @@ def logon(data_dir):
 
 
 def save_logon(data_dir, code):
+    if not PAC_STATIONS:
+        raise ValueError("PAC Hoppie stations are unavailable for this installation.")
     code = str(code or "").strip()
     if code and not re.fullmatch(r"[A-Za-z0-9]{6,40}", code):
         raise ValueError("That doesn't look like a Hoppie logon code (letters and numbers only).")
@@ -152,7 +155,7 @@ def _request(code, station, to, kind, packet, timeout):
 def send(code, to, text, timeout=TIMEOUT, station=STATION):
     """Submit a telex. None means relay acceptance, with peer receipt unknown."""
     import site_mode
-    if site_mode.staging():
+    if not PAC_STATIONS or site_mode.staging():
         return site_mode.NOTE
     if not code:
         return "PAC's Hoppie logon code isn't set up yet."

@@ -148,6 +148,8 @@ def strip_name(dest):
 
 
 def init(ctx):
+    if ctx.get("airline"):
+        GATEWAYS.clear()  # PRA village freight belongs only to the original operator.
     C.update(ctx)
 
 

@@ -243,7 +243,7 @@ function panePlan(m) {
         <p class="muted" style="font-size:13px;margin:6px 0 0">${S.sbGen ? "Finish in the SimBrief window. It closes by itself when the plan is ready, and the OFP comes straight in here. <a href=\"#\" id=\"sbGenCancel\">Cancel</a>" : "A small SimBrief window builds the plan with these details and closes by itself; the OFP is imported here automatically. Sign in to SimBrief in that window if it asks. Allow pop-ups for this site."}</p>`
         : `<a class="btn" id="sbPlan" ${sbLink} target="_blank" rel="noopener">Open SimBrief with this ${noun}</a>
         <p class="muted" style="font-size:13px;margin:6px 0 0">In SimBrief, click <b>Generate Flight</b>, then come back here. Filling in the form alone does not create a plan.</p>`}
-        <p class="muted" style="font-size:13px;margin:4px 0 0">Flying online? Connect to VATSIM or IVAO as <b>${esc(atcCallsign(m))}</b>${m.operator ? "" : `, spoken “Pagani ${esc(m.id.replace(/\D/g, ""))}” (<code>CALLSIGN PAGANI</code> is already in the remarks)`}.</p>
+        <p class="muted" style="font-size:13px;margin:4px 0 0">Flying online? Connect to VATSIM or IVAO as <b>${esc(atcCallsign(m))}</b>${m.operator ? "" : `, spoken “${esc(S.settings?.airline_callsign || "Pagani")} ${esc(m.id.replace(/\D/g, ""))}” (<code>CALLSIGN ${esc(S.settings?.airline_callsign || "PAGANI")}</code> is already in the remarks)`}.</p>
       </li>
       <li data-n="2" class="${step > 2 ? "done" : step === 2 ? "current" : ""}">
         <h3>Import the OFP</h3>

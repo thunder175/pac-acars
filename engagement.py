@@ -353,9 +353,9 @@ def register(app, g):
         hq = None
         try:
             import hubs
-            hq = hubs.hq_icao() if hasattr(hubs, "hq_icao") else (g["settings"]().get("hq") or "KCVG")
+            hq = hubs.hq_icao() if hasattr(hubs, "hq_icao") else (g["settings"]().get("hq") or g["va"].HOME_BASE)
         except Exception:
-            hq = g["settings"]().get("hq") or "KCVG"
+            hq = g["settings"]().get("hq") or g["va"].HOME_BASE
         with g["db"]() as con:
             data = roster(con, hq)
         return jsonify(data)

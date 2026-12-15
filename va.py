@@ -198,7 +198,7 @@ DEFAULT_SITE = {
                    "You don't need real-world experience. You need to enjoy getting it right."),
 }
 
-BADGES = [
+BASE_BADGES = [
     ("first_flight", "First delivery", "File your first accepted PIREP."),
     ("checkride", "Checkride passed", "Pass the 737 line checkride."),
     ("flights_10", "10 flights", "Complete 10 accepted flights."),
@@ -225,18 +225,29 @@ BADGES = [
     ("event", "Event flyer", "Earn an event bonus."),
     ("rotation", "Rotation", "Fly a full multi-leg rotation."),
     ("rotations_5", "Line pilot", "Fly five full rotations."),
-] + [(f"tour_{t['id']}", t["name"], f"Complete the {t['name']} tour.") for t in TOURS]
+]
+BADGES = BASE_BADGES
 
 
 # ---------------------------------------------------------------- setup
 def init(ctx):
     C.update(ctx)
-    global TOUR_LEGS
+    global TOUR_LEGS, HOME_BASE, CHECKRIDE_ID, BADGES
+    if airline := C.get("airline"):
+        HOME_BASE = airline["hubs"][0]
+        CHECKRIDE_ID = airline["icao"] + "001"
+        TOURS.clear()
+        ROTATIONS.clear()
+        DEFAULT_SITE.update({k: "" for k, v in DEFAULT_SITE.items() if isinstance(v, str)})
+    BADGES = BASE_BADGES + [(f"tour_{t['id']}", t["name"], f"Complete the {t['name']} tour.") for t in TOURS]
     TOUR_LEGS = build_tour_legs()
     TOUR_LEGS.update(build_rotation_legs())   # rotation legs are looked up wherever tour legs are
 
 
 def migrate(con):
+    # Empty tables can be intentional. Only seed when creating the respective table.
+    existing = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    airline = C.get("airline")
     cols = {r[1] for r in con.execute("PRAGMA table_info(pireps)")}
     for col, decl in [("pilot_id", "TEXT"), ("review_status", "TEXT DEFAULT 'Accepted'"), ("review_note", "TEXT"),
                       ("reviewed_at", "REAL"), ("flags", "TEXT"), ("bonus_points", "INTEGER DEFAULT 0"), ("airframe", "TEXT"),
@@ -276,7 +287,7 @@ def migrate(con):
         time REAL, cleared_time REAL, cleared_by TEXT, note TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS news (id INTEGER PRIMARY KEY AUTOINCREMENT, time REAL, kind TEXT, title TEXT, body TEXT,
         important INTEGER DEFAULT 0, expires REAL, author TEXT)""")
-    if not con.execute("SELECT 1 FROM news LIMIT 1").fetchone():
+    if not airline and "news" not in existing:
         now = time.time()
         con.executemany("INSERT INTO news (time, kind, title, body, important, expires, author) VALUES (?,?,?,?,?,?,?)", [
             (now - 3600, "news", "Partner crew requests are live",
@@ -304,23 +315,27 @@ def migrate(con):
     con.execute("""CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, day TEXT, kind TEXT, data TEXT, status TEXT, pilot_id TEXT, created REAL)""")
     con.execute("""CREATE TABLE IF NOT EXISTS urgent (id TEXT PRIMARY KEY, data TEXT, created REAL, expires REAL, status TEXT, pilot_id TEXT)""")
     st = C["settings"]()
-    con.execute("UPDATE pireps SET pilot_id=? WHERE pilot_id IS NULL", (st.get("pilot_id") or "PAC0001",))
-    if not con.execute("SELECT 1 FROM pilots LIMIT 1").fetchone():
+    if "pilot_id" not in cols and not airline:
+        con.execute("UPDATE pireps SET pilot_id=? WHERE pilot_id IS NULL", (st.get("pilot_id") or "PAC0001",))
+    if "pilots" not in existing:
         # Loading the full profile here reopens the database under our own BEGIN IMMEDIATE.
         founder = C["founder_name"]()
         con.execute("INSERT INTO pilots (id, name, email, hub, joined, status, checkride, transfer_hours, staff, rank_override) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    (st.get("pilot_id") or "PAC0001", str(founder), "", "KCVG", time.time(), "Active", "Waived", 0, 1, "Senior Captain"))
-    for (pid_,) in con.execute("SELECT id FROM pilots WHERE location IS NULL").fetchall():
+                    (st.get("pilot_id") or "PAC0001", str(founder), "", HOME_BASE, time.time(), "Active", "Waived", 0, 1,
+                     airline["founder_rank"] if airline else "Senior Captain"))
+    missing_locations = con.execute("SELECT id FROM pilots WHERE location IS NULL") if "location" not in pcols else ()
+    for (pid_,) in missing_locations:
         last = con.execute("SELECT arr FROM pireps WHERE pilot_id=? AND demo=0 AND review_status!='Rejected' AND arr!='UNKNOWN' "
                            "ORDER BY filed_at DESC LIMIT 1", (pid_,)).fetchone()
         con.execute("UPDATE pilots SET location=? WHERE id=?", (last[0] if last else HOME_BASE, pid_))
-    # seed default airframes for any aircraft type that has none yet (new installs and newly added types)
-    have_types = {r[0] for r in con.execute("SELECT DISTINCT type FROM airframes")}
-    for reg, typ, loc in DEFAULT_AIRFRAMES:
-        if typ not in have_types and not C["FLEET"].get(typ, {}).get("retired") \
-                and not con.execute("SELECT 1 FROM airframes WHERE reg=?", (reg,)).fetchone():   # a sold-off type stays gone
-            con.execute("INSERT INTO airframes (reg, type, location, status, updated) VALUES (?,?,?,?,?)", (reg, typ, loc, "Available", time.time()))
-    if not con.execute("SELECT 1 FROM events LIMIT 1").fetchone():
+    if "airframes" not in existing:
+        frames = ([(f["reg"], f["type"], f["base"]) for f in airline.get("airframes", [])]
+                  if airline else DEFAULT_AIRFRAMES)
+        for reg, typ, loc in frames:
+            if not C["FLEET"].get(typ, {}).get("retired"):
+                con.execute("INSERT INTO airframes (reg, type, location, status, updated) VALUES (?,?,?,?,?)",
+                            (reg, typ, loc, "Available", time.time()))
+    if not airline and "events" not in existing:
         for e in DEFAULT_EVENTS:
             con.execute("INSERT INTO events (id, data) VALUES (?,?)", (e["id"], json.dumps(e)))
 
@@ -1110,6 +1125,8 @@ def _contract_job(rng, partner, regions, used, con, origin_icao=None, expires=No
 
 def refresh_jobs_today(here=None):
     """Today's job board. Generated once per UTC day, topped up so there's always work where the pilot is."""
+    if C.get("airline"):
+        return jobs_today()  # No PAC scenario or contract generation.
     import random
     day = _day()
     now = time.time()
@@ -1323,7 +1340,7 @@ def _dl_dir():
 def _filing_icao():
     import re as _re
     code = str(C["settings"]().get("filing_icao") or "").strip().upper()
-    return code if _re.fullmatch(r"[A-Z]{3}", code) else "PGI"
+    return code if _re.fullmatch(r"[A-Z]{3}", code) else (C.get("airline") or {}).get("icao", "PGI")
 
 
 def simbrief_sheet(code):
@@ -1339,7 +1356,7 @@ def simbrief_sheet(code):
     with C["db"]() as con:
         regs = [r["reg"] for r in con.execute("SELECT reg FROM airframes WHERE type=? AND status!='Retired' ORDER BY reg", (code,))]
     return {"code": code, "name": ac["name"], "icao": ac.get("icao"), "simbrief_type": ac.get("simbrief_type") or ac.get("icao"),
-            "simbrief_airframe": ac.get("simbrief_airframe") or "", "simbrief_airframe_xp": ac.get("simbrief_airframe_xp") or "", "sim": ac.get("sim"), "airline": _filing_icao(), "callsign": "PAGANI", "oew_lbs": oew, "mzfw_lbs": int(mzfw), "mtow_lbs": int(mtow),
+            "simbrief_airframe": ac.get("simbrief_airframe") or "", "simbrief_airframe_xp": ac.get("simbrief_airframe_xp") or "", "sim": ac.get("sim"), "airline": _filing_icao(), "callsign": (C.get("airline") or {}).get("callsign", "PAGANI"), "oew_lbs": oew, "mzfw_lbs": int(mzfw), "mtow_lbs": int(mtow),
             "mlw_lbs": int(mlw), "max_payload_lbs": int(max_pl), "fuel_burn_pph": ac.get("fuel_burn_pph"), "cruise_ktas": ac.get("cruise_ktas"),
             "range_nm": ac.get("range_nm"), "registrations": regs}
 
@@ -1372,7 +1389,8 @@ def downloads_simbrief(code):
     if not sh:
         return jsonify({"error": "No such aircraft type."}), 404
     f = lambda v: f"{v:,} lb" if isinstance(v, int) else str(v)
-    lines = ["PAGANI AIR CARGO - SIMBRIEF AIRFRAME SHEET", f"{sh['name']} ({sh['icao']})", "=" * 48,
+    airline_name = (C.get("airline") or {}).get("name", "Pagani Air Cargo")
+    lines = [f"{airline_name.upper()} - SIMBRIEF AIRFRAME SHEET", f"{sh['name']} ({sh['icao']})", "=" * 48,
              f"SimBrief aircraft type   {sh['simbrief_type']}",
              f"SimBrief airframe ID     {sh['simbrief_airframe']}  (PAC's shared airframe{' for MSFS' if sh.get('simbrief_airframe_xp') else ''}: paste it as the aircraft type)" if sh.get("simbrief_airframe") else "",
              f"X-Plane airframe ID      {sh['simbrief_airframe_xp']}  (PAC's shared airframe for X-Plane)" if sh.get("simbrief_airframe_xp") else "",
@@ -1461,7 +1479,7 @@ def station_list(pilot_id):
         if not a:
             continue
         out.append({"icao": i, "iata": a.get("iata"), "name": a["name"], "city": a.get("city"), "country": a.get("country"),
-                    "continent": a.get("continent"), "hub": i in LIVE_HUBS, "main_hub": i == "KCVG", "partner_hub": phub.get(i),
+                    "continent": a.get("continent"), "hub": i in LIVE_HUBS, "main_hub": i == HOME_BASE, "partner_hub": phub.get(i),
                     "guide": i in SG.GUIDES, "visits": counts.get(i, 0)})
     return sorted(out, key=lambda x: (not x["main_hub"], not x["guide"], not x["hub"], -x["visits"], x["icao"]))
 
@@ -1770,6 +1788,8 @@ def _new_live_id(con, rng):
 
 def refresh_mission_board(here=None):
     """The mission board: the line checkride plus a living set of missions that changes every few days."""
+    if C.get("airline"):
+        return mission_board()  # No PAC scenario or contract generation.
     import random
     import missiongen as MG
     import cargo_demand
@@ -1925,6 +1945,8 @@ def _make_urgent(con, rng, now):
 
 def refresh_urgent_missions(here=None):
     """Open urgent requests; expires old ones and trickles in new ones (up to URGENT_MAX at a time)."""
+    if C.get("airline"):
+        return urgent_missions()  # No PAC scenario or contract generation.
     import random
     now = time.time()
     with C["db"]() as con:
@@ -3466,16 +3488,17 @@ def staff_waive(pid):
     return jsonify({"ok": True, "score": score, "grade": grade, "points": points})
 
 
-def letter_fields(pilot_id=None, name="", hub="KCVG", staff_name=None):
+def letter_fields(pilot_id=None, name="", hub=None, staff_name=None):
     import auth
     st = site()
     import hubs as H
     hubs = H.names()
     me = auth.pilot_row(auth.current_id()) or {}
-    return {"name": name, "pilot_id": pilot_id or "", "hub": hub or "KCVG", "hub_name": hubs.get(hub or "KCVG", ""),
+    return {"name": name, "pilot_id": pilot_id or "", "hub": hub or HOME_BASE, "hub_name": hubs.get(hub or HOME_BASE, ""),
             "site": auth.site_address(st.get("public_url", "")), "discord": st.get("discord_invite", "").strip(),
             "staff_name": (staff_name or st.get("letters_from") or me.get("name") or "PAC Operations Control"),
-            "expires_days": auth.INVITE_DAYS}
+            "expires_days": auth.INVITE_DAYS,
+            **({"airline": C["airline"]["name"], "independent": True} if C.get("airline") else {})}
 
 
 @bp.get("/api/staff/letter/<kind>/<pid>")
@@ -3494,7 +3517,7 @@ def staff_letter(kind, pid):
         link = auth.invite_link(pid)
         if not link:
             return jsonify({"error": "Couldn't make a sign-in link for that pilot."}), 400
-    f = letter_fields(pid, r["name"] if r else "", (r["hub"] if r else "KCVG"))
+    f = letter_fields(pid, r["name"] if r else "", (r["hub"] if r else HOME_BASE))
     out = LT.letter(kind, link=link, reason=C["clean_text"](request.args.get("reason"), 400), **f)
     return jsonify({**out, "to": (r["email"] if r else ""), "pilot_id": pid, "link": link})
 
@@ -3503,7 +3526,7 @@ def staff_letter(kind, pid):
 def staff_letter_rejected():
     """The rejection letter for an applicant, who has no pilot record."""
     import letters as LT
-    f = letter_fields(None, C["clean_text"](request.args.get("name"), 80), "KCVG")
+    f = letter_fields(None, C["clean_text"](request.args.get("name"), 80), HOME_BASE)
     out = LT.letter("rejected", reason=C["clean_text"](request.args.get("reason"), 400), **f)
     return jsonify({**out, "to": C["clean_text"](request.args.get("email"), 120)})
 
@@ -3519,7 +3542,7 @@ def send_letter_now(kind, *, pid=None, name="", email="", reason=""):
     if not mailer.valid_email(email):
         return {"sent": False, "why": "no_address"}
     link = auth.invite_link(pid) if kind in ("accepted", "reminder") and pid else ""
-    L = LT.letter(kind, link=link, reason=reason, **letter_fields(pid, name, "KCVG"))
+    L = LT.letter(kind, link=link, reason=reason, **letter_fields(pid, name, HOME_BASE))
     ok, err = mailer.send(st, email, L["subject"], L["text"], L["html"], wait=True)
     return {"sent": bool(ok), "to": email, "error": err if not ok else None, "subject": L["subject"]}
 
@@ -3530,12 +3553,13 @@ def next_pilot_id(con):
     up with a new pilot's. While 'Reuse pilot IDs' is on (for testing before going live), PAC fills the lowest free
     number among current pilots instead, so the same test application can be approved again and again."""
     import re as _re
+    prefix = (C.get("airline") or {}).get("pilot_prefix", "PAC")
     if C["settings"]().get("reuse_pilot_ids"):
         taken = {int(m.group(1)) for (v,) in con.execute("SELECT id FROM pilots") if (m := _re.search(r"(\d+)$", str(v or "")))}
         n = 1
         while n in taken:
             n += 1
-        return f"PAC{n:04d}"
+        return f"{prefix}{n:04d}"
     highest = 0
     for q in ("SELECT id FROM pilots", "SELECT DISTINCT pilot_id FROM pireps WHERE pilot_id IS NOT NULL",
               "SELECT DISTINCT pilot_id FROM applications WHERE pilot_id IS NOT NULL",
@@ -3544,7 +3568,7 @@ def next_pilot_id(con):
             m = _re.search(r"(\d+)$", str(v or ""))
             if m:
                 highest = max(highest, int(m.group(1)))
-    return f"PAC{highest + 1:04d}"
+    return f"{prefix}{highest + 1:04d}"
 
 
 @bp.post("/api/staff/applications/<int:aid>")
@@ -3564,7 +3588,8 @@ def staff_application(aid):
         new_id = None
         if action == "approve":
             new_id = next_pilot_id(con)
-            hub = a["hub"] if a["hub"] in C["AIRPORTS"] else "KCVG"
+            bases = LIVE_HUBS if C.get("airline") else C["AIRPORTS"]
+            hub = a["hub"] if a["hub"] in bases else HOME_BASE
             # a new pilot starts at the home base they chose (it used to default to Cincinnati for everyone)
             con.execute("""INSERT INTO pilots (id, name, email, country, discord, simulator, hub, location, joined, status, checkride, transfer_hours, staff)
                 VALUES (?,?,?,?,?,?,?,?,?, 'Active', 'Pending', 0, 0)""",

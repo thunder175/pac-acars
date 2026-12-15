@@ -299,7 +299,9 @@ async function renderHome(h, st) {
   const codes = fleetCodes();
   const heroAc = S.fleet.B77F || S.fleet[codes[0]];
   const live = st && st.live && (st.tracking || st.complete === false) ? st : null;
-  const hubs = [["KCVG", "Cincinnati", "Main hub"], ["LIMC", "Milan Malpensa", "European gateway"], ["KMIA", "Miami", "Latin America gateway"],
+  const hubs = S.settings?.airline_name
+    ? Object.entries(S.hubs || {}).map(([code, city]) => [code, city, code === S.settings.home_base ? "Main hub" : "Hub"])
+    : [["KCVG", "Cincinnati", "Main hub"], ["LIMC", "Milan Malpensa", "European gateway"], ["KMIA", "Miami", "Latin America gateway"],
     ["OMDW", "Dubai World Central", "Middle East & Africa"], ["VHHH", "Hong Kong", "Asia gateway"], ["PANC", "Anchorage", "Transpacific tech stop"],
     ...Object.entries(S.hubs || {}).filter(([k]) => !["KCVG", "LIMC", "KMIA", "OMDW", "VHHH", "PANC"].includes(k)).map(([k, v]) => [k, v, "PAC hub"])];
   const routeCount = ic => S.routes.filter(r => r.origin.icao === ic || r.destination.icao === ic).length;
@@ -326,7 +328,7 @@ async function renderHome(h, st) {
     <div><span>Pilots</span><b>${fmt(t.pilots)}</b></div>
     ${t.flights ? `<div><span>Flights flown</span><b>${fmt(t.flights)}</b></div>
     <div><span>Block hours</span><b>${esch(t.hours)}</b></div>
-    <div><span>Cargo delivered</span><b>${fmtLbShort(t.cargo)} lb</b></div>` : `<div><span>Aircraft types</span><b>${Object.keys(S.fleet).length}</b></div><div><span>Main hub</span><b>KCVG</b></div><div><span>Simulators</span><b>MSFS · XP</b></div>`}
+    <div><span>Cargo delivered</span><b>${fmtLbShort(t.cargo)} lb</b></div>` : `<div><span>Aircraft types</span><b>${Object.keys(S.fleet).length}</b></div><div><span>Main hub</span><b>${esc(S.settings?.home_base || "KCVG")}</b></div><div><span>Simulators</span><b>MSFS · XP</b></div>`}
     <div><span>Routes</span><b>${fmt(t.routes)}</b></div>
     <div><span>Stations</span><b>${fmt(t.stations)}</b></div>
     <div><span>Aircraft</span><b>${fmt(t.airframes)}</b></div>
@@ -468,7 +470,7 @@ async function renderHome(h, st) {
       [r.origin, r.destination].forEach(a => count[a.icao] = { a, n: (count[a.icao]?.n || 0) + 1 });
     });
     Object.values(count).forEach(({ a, n }) => {
-      const main = a.icao === "KCVG", hub = hubs.some(h => h[0] === a.icao);
+      const main = a.icao === (S.settings?.home_base || "KCVG"), hub = hubs.some(h => h[0] === a.icao);
       (S.homeDots ||= []).push([a.icao, L.circleMarker([a.lat, a.lon], { radius: main ? 9 : hub ? 6 : 3, color: "#fff", weight: main ? 3 : 1, fillColor: hub ? "#C80000" : "#1E2126", fillOpacity: 1 })
         .bindTooltip(`${a.icao} · ${esc(a.city)} (${n})`, { className: "stn-tip", direction: "top" }).addTo(S.homeMap)]);
     });
@@ -627,7 +629,7 @@ function renderCareer(c) {
     </div>
     <div class="rank-next">
       ${k.checkride === "Pending" && k.checkride_last && !k.checkride_last.passed ? `<div class="notice err"><b>Your last checkride attempt (${new Date(k.checkride_last.when * 1000).toLocaleDateString("en-US", { day: "numeric", month: "short" })}) didn't pass:</b> ${esc(k.checkride_last.reasons.join(", "))}. Every other part can be fine; these are automatic fails on a checkride.</div>` : ""}
-      ${k.checkride === "Pending" ? `<div class="notice"><b>Your rank-progression checkride.</b> ${S.ratings?.direct_entry ? "Or book a type checkride for any aircraft family in Qualifications instead: passing one also counts as this checkride for rank progression (it rates you on that family, not the 737). " : ""}Fly PAC001 from your chosen training airport on the 737-800BCF. Dedicated training and company positioning are free. To pass: score 80 or better, land no firmer than 600 fpm and no higher than 1.8 G, with at most one bounce. An overspeed penalty reduces your score but doesn't automatically fail you; a position jump still does. <button class="btn small" style="margin-top:8px" onclick="flyMission('${S.checkrideId}')">Fly the checkride</button></div>` : ""}
+      ${k.checkride === "Pending" ? `<div class="notice"><b>Your rank-progression checkride.</b> ${S.ratings?.direct_entry ? "Or book a type checkride for any aircraft family in Qualifications instead: passing one also counts as this checkride for rank progression (it rates you on that family, not the 737). " : ""}Fly ${esc(S.checkrideId)} from your chosen training airport on the 737-800BCF. Dedicated training and company positioning are free. To pass: score 80 or better, land no firmer than 600 fpm and no higher than 1.8 G, with at most one bounce. An overspeed penalty reduces your score but doesn't automatically fail you; a position jump still does. <button class="btn small" style="margin-top:8px" onclick="flyMission('${S.checkrideId}')">Fly the checkride</button></div>` : ""}
       ${k.appointed ? `<h2 style="margin:0">Appointed ${esc(k.rank)}</h2><p style="margin:0">This rank was set by staff, so it doesn't depend on hours or score.${k.earned_rank !== k.rank ? ` On flying alone you'd be ${esc(k.earned_rank)}.` : ""}</p>
         <p class="muted" style="margin:0;font-size:13px">Every aircraft your rank covers is unlocked. Staff can return you to earned progression in Staff › Roster.</p>`
       : k.next ? `<h2 style="margin:0">Next: ${esc(k.next)}</h2>
@@ -690,7 +692,7 @@ function renderCareer(c) {
 }
 
 /* ================= Footer, privacy policy and consent notice ================= */
-const contactEmail = () => S.home?.site?.contact_email || "ops@pac-va.com";
+const contactEmail = () => S.home?.site?.contact_email || (S.settings?.airline_name ? "" : "ops@pac-va.com");
 function siteFooter(site) {
   const mail = esc(site?.contact_email || contactEmail()), discord = site?.discord_invite;
   const year = new Date().getFullYear();
@@ -718,7 +720,7 @@ async function loadRoster() {
   const date = t => t ? new Date(t * 1000).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : "–";
   root.innerHTML = `<div class="profile-bar"><h1>Roster &amp; flight log</h1><span class="muted">Every active PAC pilot and the airline's latest accepted flights</span></div>
     <div class="ro-sum"><div><span>Active pilots</span><b>${fmt(d.totals.pilots)}</b></div><div><span>Flights flown</span><b>${fmt(d.totals.flights)}</b></div>
-      <div><span>Block hours</span><b>${fmt(Math.round(d.totals.hours))}</b></div><div><span>Network callsign</span><b>${esc(d.callsign)} · PAGANI</b></div></div>
+      <div><span>Block hours</span><b>${fmt(Math.round(d.totals.hours))}</b></div><div><span>Network callsign</span><b>${esc(d.callsign)} · ${esc(S.settings?.airline_callsign || "PAGANI")}</b></div></div>
     <section class="ro-sec"><h2>Pilot roster</h2>
       <div class="ro-wrap"><table class="ro-table"><thead><tr><th>Pilot ID</th><th>Pilot</th><th>Rank</th><th>Hub</th><th class="num">Hours</th><th class="num">Flights</th><th>Joined</th></tr></thead>
       <tbody>${d.pilots.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${esc(p.name)}${p.staff ? ' <span class="tag grey">Staff</span>' : ""}</td><td>${esc(p.rank)}</td><td>${esc(p.hub || "–")}</td><td class="num">${(p.hours || 0).toFixed(1)}</td><td class="num">${fmt(p.flights)}</td><td>${date(p.joined)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">No pilots yet.</td></tr>`}</tbody></table></div></section>
@@ -808,12 +810,12 @@ function renderHandbook(cfg) {
     ["welcome", "Welcome", `<p>${esc(S.home?.site?.intro || "Pagani Air Cargo is a virtual cargo airline for flight simulator pilots.")}</p>
       <p>This handbook is the rulebook for every PAC flight. It's short on purpose. Read it once before your checkride and come back when something changes.</p>`],
     ["joining", "Joining and the checkride", `<p>Apply from the home page. Staff review every application and assign you a pilot ID. Your first flight is the line checkride:</p>
-      <table><tr><th>Flight</th><td>PAC001, from your chosen training airport</td></tr><tr><th>Aircraft</th><td>Boeing 737-800BCF / BDSF</td></tr>
+      <table><tr><th>Flight</th><td>${esc(S.checkrideId)}, from your chosen training airport</td></tr><tr><th>Aircraft</th><td>Boeing 737-800BCF / BDSF</td></tr>
       <tr><th>To pass</th><td>Arrive at the booked destination, score ${ck.min_score} or better, land no firmer than ${Math.abs(ck.min_rate)} fpm at no more than ${ck.max_g} G, and have no more than one bounce. Overspeed penalties reduce score but aren't automatic failures; position jumps still fail.</td></tr></table>
       <p>ACARS grades the checkride automatically when you file the PIREP. If it doesn't pass, fly it again. There's no limit on attempts, and checkrides cost you nothing (see Company-funded checkrides).</p>
       ${cfg.direct_entry ? `<p><b>Already fly a bigger type?</b> You can start with that family's type checkride instead (Career › Qualifications). An accepted pass counts as your line checkride and rates you on that family; it doesn't give you the 737.</p>` : ""}`],
     ["ranks", "Ranks and aircraft", `<p>Rank depends on your hours (PAC hours plus any transfer hours staff have credited, see Transfer hours below), and on your average score over your last ${cfg.avg_window} accepted flights once you have at least ${cfg.avg_min_flights}.</p>
-      ${cfg.type_ratings_required ? `<p>A rank makes aircraft <b>available</b> to you. Each aircraft family also needs its type rating before you fly it: passing the line checkride (PAC001) in the 737 gives you the whole 737 family (737-200C, 737-300SF and 737-800BCF); for anything else, fly that family's short type checkride from Career › Qualifications.</p>` : `<p>Reaching a rank unlocks its aircraft straight away: you can fly them as soon as you hold the rank.</p>`}
+      ${cfg.type_ratings_required ? `<p>A rank makes aircraft <b>available</b> to you. Each aircraft family also needs its type rating before you fly it: passing the line checkride (${esc(S.checkrideId)}) in the 737 gives you the whole 737 family (737-200C, 737-300SF and 737-800BCF); for anything else, fly that family's short type checkride from Career › Qualifications.</p>` : `<p>Reaching a rank unlocks its aircraft straight away: you can fly them as soon as you hold the rank.</p>`}
       <table><tr><th></th><th>Rank</th><th>Hours</th><th>Average score</th><th>${cfg.type_ratings_required ? "Makes available" : "Unlocks"}</th></tr>${cfg.ranks.map(r => `<tr><td style="width:52px">${rankImg(r.name)}</td><td><b>${esc(r.name)}</b></td><td>${r.name === "Cadet" ? "–" : r.hours}</td><td>${r.avg || "–"}</td><td>${r.checkride && r.hours === 0 ? "Checkride passed. " : ""}${r.unlocks.map(a => esc(S.fleet[a]?.name || a)).join(", ") || "Checkride only"}</td></tr>`).join("")}</table>`],
     ...(S.zones?.enabled ? [["zones", "Conflict zones", `<p>PAC is a US cargo carrier, so it follows the same airspace rules a US carrier would. Some areas are <b>restricted</b> and some are <b>caution areas</b>. Flights there stay on the board and you can still fly them, but the consequences follow the real-world rules.</p>
       <table><tr><th>Restricted</th><td>Not authorized. A flight that departs from, lands in or is planned to a restricted country is <b>rejected automatically</b>: no pay, points or hours. If your track crosses restricted airspace, the PIREP goes to staff review and is only credited if staff accept it. Plan your route around these areas.</td></tr>

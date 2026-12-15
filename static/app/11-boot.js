@@ -27,7 +27,7 @@ function gcnm(a, b) {
   } catch (e) { console.error(e); toast(e.status ? `The PAC website answered with an error (${e.status}): ${e.message}` : `Couldn't load the PAC website: ${e.message}`, 15000); return; }
   if (S.partial?.length) toast(`Some parts didn't load (${S.partial.join(", ")}). Staff: the server log says why.`, 10000);
   if (S.me) renderPilot();
-  const pm = location.hash.match(/^#pilots\/(PAC\d{4})$/i);       // a link straight to a pilot's profile
+  const pm = location.hash.match(/^#pilots\/([A-Z]{2,5}\d{4,})$/i);       // a link straight to a pilot's profile
   if (pm) S.pilotOpen = pm[1].toUpperCase();
   const careerRoute = /^career\/(overview|qualifications|wallet|activities|awards)$/.test(location.hash.slice(1));
   if (careerRoute) S.careerSection = location.hash.slice(1).split('/')[1];
@@ -93,7 +93,7 @@ function openSignIn(why = null, next = null) {
 async function afterSignedIn(pilot) {
   // reload with the full members' data, landing on the page the pilot was heading for
   const h = location.hash.slice(1);
-  const next = S.afterSignIn || ((h !== "home" && VIEWS.includes(h)) || /^pilots\/PAC\d{4}$/i.test(h) ? h : "dashboard");
+  const next = S.afterSignIn || ((h !== "home" && VIEWS.includes(h)) || /^pilots\/[A-Z]{2,5}\d{4,}$/i.test(h) ? h : "dashboard");
   location.hash = next ? "#" + next : "";
   location.reload();
 }

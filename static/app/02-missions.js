@@ -590,7 +590,7 @@ function filingIcao() { const c = String(S.settings?.filing_icao || "").toUpperC
 function atcCallsign(m) { return (m.operator?.code || filingIcao()) + m.id.replace(/\D/g, ""); }
 function simbriefRemarks(m) {
   return m.operator ? `PAC PILOT HIRED TO FILL IN FOR ${m.operator.name.toUpperCase()} CREW SHORTAGE. ${m.id} FLOWN BY ${(displayName(S.profile || {}) || "PAC CAPTAIN").toUpperCase()} ${S.profile?.pilot_id || ""}`.trim()
-    : `CALLSIGN PAGANI. PAGANI AIR CARGO MISSION ${m.id} ${m.title.toUpperCase()}`;
+    : `CALLSIGN ${S.settings?.airline_callsign || "PAGANI"}. ${(S.settings?.airline_name || "Pagani Air Cargo").toUpperCase()} MISSION ${m.id} ${m.title.toUpperCase()}`;
 }
 function vatsimFilingDetails(m, aircraft, ofp) {
   ofp = ofp || {};

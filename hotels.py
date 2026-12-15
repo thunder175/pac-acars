@@ -110,7 +110,7 @@ def status(con, pid, now=None):
     if kind == "trip":
         out["text"] = f"On a trip: PAC pays your hotel at {station}."
     elif kind == "hq":
-        out["text"] = "Sleeping in the KCVG crew rest rooms at headquarters, free of charge."
+        out["text"] = f"Sleeping in the {HQ} crew rest rooms at headquarters, free of charge."
     elif n <= FREE_NIGHTS:
         out["text"] = f"Your first {FREE_NIGHTS} nights at {station} are free. After that it's ${rate(station)} a night unless you fly on or head home."
     elif n <= FREE_NIGHTS + CHARGED_NIGHTS:
@@ -129,6 +129,9 @@ def hq(con):
 
 
 def register(app, g):
+    global HQ
+    if g.get("AIRLINE"):
+        HQ = g["AIRLINE"]["hubs"][0]
     from flask import jsonify
 
     @app.get("/api/crew-rest")

@@ -7,10 +7,10 @@ Placeholders: {name} {first_name} {pilot_id} {link} {hub} {hub_name} {airline} {
 {reason} {expires_days} {sim}
 """
 
-ACCEPTED_SUBJECT = "Welcome to Pagani Air Cargo — your pilot ID is {pilot_id}"
+ACCEPTED_SUBJECT = "Welcome to {airline} — your pilot ID is {pilot_id}"
 ACCEPTED = """Dear {first_name},
 
-Welcome to Pagani Air Cargo. Your application has been accepted.
+Welcome to {airline}. Your application has been accepted.
 
   Pilot ID    {pilot_id}
   Home base   {hub} {hub_name}
@@ -27,19 +27,19 @@ Your first steps
   2. Download PAC ACARS from the Downloads page and install it. It tracks your flight, talks to dispatch
      and files your report.
   3. Read the pilot handbook. It's short on purpose and tells you how we fly.
-  4. Fly your line checkride, PAC001 from Cincinnati to Nashville in the 737-800BCF. Score 80 or better, land
+  4. Fly your line checkride, {checkride}. Score 80 or better, land
      no firmer than 600 fpm and no higher than 2.0 G, and you'll be a line pilot. One bounce is allowed.
 {discord_block}
 Anything you're unsure about, reply to this message or ask in dispatch. Welcome aboard.
 
 {staff_name}
-Pagani Air Cargo — Operations Control, Cincinnati
+{airline} — Operations Control{station}
 {site_line}"""
 
-REJECTED_SUBJECT = "Your application to Pagani Air Cargo"
+REJECTED_SUBJECT = "Your application to {airline}"
 REJECTED = """Dear {first_name},
 
-Thank you for applying to Pagani Air Cargo, and for taking the time to tell us about your flying.
+Thank you for applying to {airline}, and for taking the time to tell us about your flying.
 
 We're not able to offer you a place at the moment.
 {reason_block}
@@ -50,13 +50,13 @@ properly.
 Clear skies, wherever you fly.
 
 {staff_name}
-Pagani Air Cargo — Operations Control, Cincinnati
+{airline} — Operations Control{station}
 {site_line}"""
 
-REMINDER_SUBJECT = "Pagani Air Cargo — your sign-in link"
+REMINDER_SUBJECT = "{airline} — your sign-in link"
 REMINDER = """Dear {first_name},
 
-Here's a fresh link to set your Pagani Air Cargo password. It works once and expires in {expires_days} days.
+Here's a fresh link to set your {airline} password. It works once and expires in {expires_days} days.
 
   {link}
 
@@ -64,7 +64,7 @@ Your pilot ID is {pilot_id}. If you didn't ask for this, you can ignore it: the 
 email, and your account isn't affected.
 
 {staff_name}
-Pagani Air Cargo — Operations Control, Cincinnati
+{airline} — Operations Control{station}
 {site_line}"""
 
 DISCORD_BLOCK = """
@@ -81,11 +81,11 @@ HTML_WRAP = """<!doctype html>
 <html><body style="margin:0;background:#F4F5F7;padding:24px;font-family:-apple-system,'Segoe UI',system-ui,sans-serif;color:#1E2126">
 <table role="presentation" cellpadding="0" cellspacing="0" style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #E3E5E8">
 <tr><td style="background:#C80000;padding:18px 24px">
-  <span style="color:#fff;font-size:22px;font-weight:800;letter-spacing:.06em">PAGANI AIR CARGO</span><br>
+  <span style="color:#fff;font-size:22px;font-weight:800;letter-spacing:.06em">{heading}</span><br>
   <span style="color:rgba(255,255,255,.9);font-size:13px">Operations Control &middot; Cincinnati</span></td></tr>
 <tr><td style="padding:24px;font-size:15px;line-height:1.6">{body}</td></tr>
 <tr><td style="padding:14px 24px;border-top:1px solid #E3E5E8;color:#5E6470;font-size:12px">
-  Pagani Air Cargo is a virtual airline for flight simulator pilots. No real-world flights are operated.</td></tr>
+  {airline} is a virtual airline for flight simulator pilots. No real-world flights are operated.</td></tr>
 </table></body></html>"""
 
 
@@ -94,12 +94,14 @@ def _first_name(name):
 
 
 def letter(kind, *, name="", pilot_id="", link="", hub="KCVG", hub_name="", site="", discord="", staff_name="PAC Operations Control",
-           reason="", expires_days=7, airline="Pagani Air Cargo"):
+           reason="", expires_days=7, airline="Pagani Air Cargo", independent=False):
     """Returns {subject, text, html} for 'accepted', 'rejected' or 'reminder'."""
     bodies = {"accepted": (ACCEPTED_SUBJECT, ACCEPTED), "rejected": (REJECTED_SUBJECT, REJECTED), "reminder": (REMINDER_SUBJECT, REMINDER)}
     subject_t, body_t = bodies[kind]
     fields = {"name": name, "first_name": _first_name(name), "pilot_id": pilot_id, "link": link, "hub": hub,
               "hub_name": f"({hub_name})" if hub_name else "", "airline": airline, "site": site, "discord": discord,
+              "station": "" if independent else ", Cincinnati",
+              "checkride": "available in Qualifications" if independent else "PAC001 from Cincinnati to Nashville in the 737-800BCF",
               "staff_name": staff_name, "reason": reason, "expires_days": expires_days,
               "discord_block": DISCORD_BLOCK.format(discord=discord) if discord else "",
               "reason_block": REASON_BLOCK.format(reason=reason) if reason else "",
@@ -122,7 +124,7 @@ def letter(kind, *, name="", pilot_id="", link="", hub="KCVG", hub_name="", site
             html_parts.append(f'<table role="presentation" style="margin:0 0 14px;font-size:14px">{rows}</table>')
         else:
             html_parts.append(f'<p style="margin:0 0 14px">{_esc(block).replace(chr(10), "<br>")}</p>')
-    return {"subject": subject, "text": text, "html": HTML_WRAP.format(body="".join(html_parts))}
+    return {"subject": subject, "text": text, "html": HTML_WRAP.format(body="".join(html_parts), heading=_esc(airline.upper()), airline=_esc(airline))}
 
 
 def _esc(s):

@@ -54,8 +54,8 @@ function renderAcars() {
     const rq = new URLSearchParams();
     const digits = String(b.flight_number || "").replace(/\D/g, "");
     const op = (m && m.operator) || {};
-    const code = op.code || (o && o.airline) || "PGI";                 // filing code, e.g. PGI (or a partner's)
-    const telRaw = op.callsign || "PAGANI";                            // spoken airline name: a partner's, else PAC's
+    const code = op.code || (o && o.airline) || filingIcao();                 // filing code, e.g. PGI (or a partner's)
+    const telRaw = op.callsign || S.settings?.airline_callsign || "PAGANI";                            // spoken airline name: a partner's, else PAC's
     const tel = telRaw === telRaw.toUpperCase() ? telRaw.charAt(0) + telRaw.slice(1).toLowerCase() : telRaw;
     if (code && digits) rq.set("fn", code + digits);
     rq.set("callword", tel + (digits ? " " + digits : ""));

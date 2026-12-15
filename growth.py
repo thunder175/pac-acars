@@ -46,7 +46,7 @@ def _press_once(con, key):
 
 
 # --------------------------------------------------------------------------------------------- proving flights
-def build_route(pid_, origin, dest, g):
+def build_route(pid_, origin, dest, g, *, number=None):
     o, d = g["airport_obj"](origin), g["airport_obj"](dest)
     if not o or not d:
         raise ValueError("Unknown airport.")
@@ -60,7 +60,8 @@ def build_route(pid_, origin, dest, g):
     types.sort(key=lambda k: fleet[k].get("max_payload_lbs") or 0)
     import economics
     first = fleet[types[0]]
-    return {"id": f"PAC{8000 + pid_}", "title": f"{o.get('city') or origin} to {d.get('city') or dest}", "category": "Scheduled",
+    number = number if number is not None else 8000 + pid_
+    return {"id": f"{g.get('FLIGHT_PREFIX', 'PAC')}{number}", "title": f"{o.get('city') or origin} to {d.get('city') or dest}", "category": "Scheduled",
             "region": "New route", "priority": "Normal", "origin": o, "destination": d, "aircraft": types[:5],
             "cargo": "General freight", "payload_lbs": int(round((first.get("max_payload_lbs") or 40000) * 0.7, -3)),
             "target_block_min": round(economics.planned_block(first, dist)), "reward": int(round(dist * 0.2 / 10) * 10) + 30,

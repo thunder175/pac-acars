@@ -256,14 +256,14 @@ def post(con, did, checks, ctx, now=None):
     o, dest = ctx["airport_obj"](d["origin"]), ctx["airport_obj"](d["destination"])
     ac = ctx["fleet"][d["aircraft"]]
     busy = {x[0] for x in con.execute("SELECT id FROM urgent WHERE status IN ('open','booked') OR created > ?", (now - 2 * 86400,))}
-    n = next((n for n in RELIEF_IDS if f"PAC{n}" not in busy), None)
+    n = next((n for n in RELIEF_IDS if f"{ctx.get('FLIGHT_PREFIX', 'PAC')}{n}" not in busy), None)
     if n is None:
         raise ValueError("No free relief flight number. Close an older relief mission first.")
     block = round(45 + d["distance_nm"] / (ac.get("cruise_ktas") or 450) * 60 * 1.05)
     expires = now + OPEN_DAYS * 86400
     payload_lbs = int(round(d["payload_kg"] * 2.20462 / 100) * 100)
     cargo = "; ".join(f"{i['item']} ({i['pieces']})" for i in d["cargo"])
-    m = {"id": f"PAC{n}", "title": f"Relief supplies to {d['dest_city']}", "category": "Urgent", "priority": "High",
+    m = {"id": f"{ctx.get('FLIGHT_PREFIX', 'PAC')}{n}", "title": f"Relief supplies to {d['dest_city']}", "category": "Urgent", "priority": "High",
          "urgent": True, "urgent_kind": KIND, "origin": o, "destination": dest, "aircraft": [d["aircraft"]], "suggested_airframe": None,
          "cargo": cargo, "payload_lbs": payload_lbs, "distance_nm": d["distance_nm"], "target_block_min": block,
          "reward": int(round((d["distance_nm"] * 0.14 + payload_lbs / 1000 * 1.2) / 10) * 10), "yield_mult": 1.0,
@@ -276,7 +276,7 @@ def post(con, did, checks, ctx, now=None):
                     "ops": [["Fuel", f"Fuel at {d['destination']} may be limited. Carry enough to return to {d['origin']} or reach an alternate without refueling."],
                             ["Arrival", "The relief apron may be busy. Expect delays, and keep ground time short."],
                             ["Weather", "Check the latest METAR and forecast before departure."],
-                            ["Online", "Flying on VATSIM or IVAO? File with your PGI callsign and fly normally. Relief flights get no special priority."]]}}
+                            ["Online", f"Flying on VATSIM or IVAO? File with your {ctx.get('filing_icao', 'PGI')} callsign and fly normally. Relief flights get no special priority."]]}}
     con.execute("DELETE FROM urgent WHERE id=?", (m["id"],))
     con.execute("INSERT INTO urgent (id, data, created, expires, status) VALUES (?,?,?,?, 'open')", (m["id"], json.dumps(m), now, expires))
     con.execute("UPDATE relief_drafts SET status='posted', mission_id=?, updated=? WHERE id=?", (m["id"], now, did))
@@ -297,7 +297,7 @@ def register(app, g):
     def ctx():
         s = g["settings"]()
         import conflict_zones
-        return {"airports": g["AIRPORTS"], "fleet": g["FLEET"], "gc_distance_nm": g["gc_distance_nm"], "airport_obj": g["airport_obj"],
+        return {"FLIGHT_PREFIX": g.get("FLIGHT_PREFIX", "PAC"), "filing_icao": s.get("filing_icao", "PGI"), "airports": g["AIRPORTS"], "fleet": g["FLEET"], "gc_distance_nm": g["gc_distance_nm"], "airport_obj": g["airport_obj"],
                 "zones": conflict_zones.zones(s), "airport_zone": conflict_zones.airport_zone}
 
     @app.get("/api/staff/relief")

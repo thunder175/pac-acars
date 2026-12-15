@@ -62,6 +62,7 @@ import fuel_pricing
 import fuel_admin
 import system_flights
 import ferry_routes
+import airline_init
 import technical_stops
 import hoppie
 import hoppie_retention
@@ -124,13 +125,6 @@ def load_json_file(path, default):
 
 app = Flask(__name__, static_folder=str(BASE / "static"), static_url_path="/static")
 
-MISSIONS = {m["id"]: m for m in json.loads((RESOURCE_DATA / "missions.json").read_text(encoding="utf-8"))}
-_partners_file = json.loads((RESOURCE_DATA / "partners.json").read_text(encoding="utf-8")) if (RESOURCE_DATA / "partners.json").exists() else {"partners": {}}
-PARTNERS = _partners_file["partners"]
-ROUTES = {r["id"]: r for r in load_json_file(RESOURCE_DATA / "routes.json", [])} if (RESOURCE_DATA / "routes.json").exists() else {}
-for _r in ROUTES.values():
-    if _r.get("gravel_kit"):
-        _r["types_only"] = True   # unpaved gravel strip: only the gravel-kit aircraft listed can serve it
 _ap = json.loads((RESOURCE_DATA / "airports.json").read_text(encoding="utf-8"))
 AIRPORTS = {r[0]: dict(zip(_ap["fields"], r)) for r in _ap["rows"]}
 del _ap
@@ -139,6 +133,39 @@ CARGO_TYPES = ["General cargo", "Express parcels", "E-commerce parcels", "Mail",
                "Livestock", "Dangerous goods", "Automotive parts", "Aircraft spares (AOG)", "Electronics",
                "Oversized / heavy machinery", "Valuables", "Military logistics", "Ferry flight (no cargo)"]
 FLEET = json.loads((RESOURCE_DATA / "fleet.json").read_text(encoding="utf-8"))
+AIRLINE = airline_init.resolve(DB_PATH, AIRPORTS, FLEET, va.RANKS)
+FLIGHT_PREFIX = AIRLINE["icao"] if AIRLINE else "PAC"
+AIRLINE_CALLSIGN = AIRLINE["callsign"] if AIRLINE else "PAGANI"
+PUBLIC_OPERATOR = ({"airline_name": AIRLINE["name"], "airline_callsign": AIRLINE_CALLSIGN,
+                    "filing_icao": FLIGHT_PREFIX, "home_base": AIRLINE["hubs"][0]} if AIRLINE else {})
+if AIRLINE:
+    import hubs
+    import heavy_check
+    import company
+    import stations
+    hubs.CORE = {code: AIRPORTS[code].get("city") or AIRPORTS[code]["name"] for code in AIRLINE["hubs"]}
+    stations.PAC_STANDS.clear()
+    stations.GUIDES.clear()
+    heavy_check.MX_BASES = tuple(hubs.CORE)
+    heavy_check.MX_BASE = AIRLINE["hubs"][0]
+    company.OWNER = f"{AIRLINE['pilot_prefix']}{AIRLINE['founder_number']:04d}"
+    DEFAULT_PROFILE = {
+        "name": AIRLINE["founder_name"], "pilot_id": company.OWNER, "title": "Founder",
+        "rank": AIRLINE["founder_rank"], "callsign": AIRLINE_CALLSIGN, "base": AIRLINE["hubs"][0],
+        "secondary_base": "", "member_since": "", "bio": "", "credentials": [], "type_ratings": [],
+        "photo": "/static/pilot-photo-default.svg",
+    }
+    MISSIONS, PARTNERS, ROUTES = {}, {}, {}
+    hoppie.PAC_STATIONS = False
+else:
+    MISSIONS = {m["id"]: m for m in json.loads((RESOURCE_DATA / "missions.json").read_text(encoding="utf-8"))}
+    _partners_file = json.loads((RESOURCE_DATA / "partners.json").read_text(encoding="utf-8")) if (RESOURCE_DATA / "partners.json").exists() else {"partners": {}}
+    PARTNERS = _partners_file["partners"]
+    ROUTES = {r["id"]: r for r in load_json_file(RESOURCE_DATA / "routes.json", [])} if (RESOURCE_DATA / "routes.json").exists() else {}
+    for _r in ROUTES.values():
+        if _r.get("gravel_kit"):
+            _r["types_only"] = True   # unpaved gravel strip: only the gravel-kit aircraft listed can serve it
+
 FLEET_CUSTOM_PATH = DATA / "fleet_custom.json"   # your edits, kept apart so updates don't overwrite them
 FLEET_PHOTO_DIR = DATA / "fleet_photos"
 FLEET_TEXT = ("role", "division", "description", "engines", "crew", "main_deck", "sim", "sim_model", "name", "icao", "simbrief_type",
@@ -146,12 +173,16 @@ FLEET_TEXT = ("role", "division", "description", "engines", "crew", "main_deck",
 FLEET_NUM = ("max_payload_lbs", "mtow_lbs", "range_nm", "min_rwy_ft", "cruise_ktas", "mach", "tailstrike_pitch", "fuel_burn_pph",
              "maint_per_bh", "ownership_per_bh", "entered_service", "cargo_volume_ft3")
 FLEET_EDITABLE = FLEET_TEXT + FLEET_NUM + ("registrations", "photo", "thumb", "retired", "volume_provisional")
-FLEET_BASE_CODES = set(FLEET)
 TYPE_DEFAULTS = {"sim": "MSFS", "sim_model": "", "role": "", "division": "PAC", "description": "", "engines": "", "crew": "2 (Captain, First Officer)",
                  "main_deck": "", "mach": 0.8, "entered_service": None, "registrations": [], "photo": "/static/pac-logo.png",
                  "thumb": "/static/pac-logo.png", "tailstrike_pitch": 11.0, "retired": False,
                  "simbrief_airframe": "",    # a shared SimBrief custom airframe ID (e.g. 277074_1793915409207): plans use its weights
                  "simbrief_airframe_xp": ""}  # PAC's X-Plane airframe for a type flown in both sims (empty: the one above for both)
+if AIRLINE:
+    TYPE_DEFAULTS.update(division=AIRLINE["icao"], photo="", thumb="")
+    FLEET = airline_init.fleet(AIRLINE, FLEET, TYPE_DEFAULTS)
+    _seed_fleet = {code: dict(spec) for code, spec in FLEET.items()}
+FLEET_BASE_CODES = set(FLEET)
 for _code, _edits in (json.loads(FLEET_CUSTOM_PATH.read_text(encoding="utf-8")) if FLEET_CUSTOM_PATH.exists() else {}).items():
     if _edits.get("deleted"):
         FLEET.pop(_code, None)
@@ -174,7 +205,13 @@ DIVISION_DEFAULT = {"B733F": "PAC Feeder", "B738F": "PAC Feeder",
                     "B722F": "PAC Heritage", "R722F": "PAC Heritage", "B732F": "PAC Heritage", "B742F": "PAC Heritage"}
 
 
+if AIRLINE:
+    DIVISIONS = [{"name": AIRLINE["icao"], "short": AIRLINE["icao"], "blurb": ""}]
+
+
 def fleet_division(code):
+    if AIRLINE:
+        return AIRLINE["icao"]
     a = FLEET.get(code) or {}
     d = str(a.get("division") or "").strip()
     if d in {x["name"] for x in DIVISIONS}:
@@ -215,6 +252,12 @@ DEFAULT_SETTINGS = {"pilot_name": "", "pilot_id": "PAC0001", "simbrief_username"
                     "discord_recap_enabled": True, "discord_ch_recap": "", "discord_recap_last": "", "discord_ch_butter": "butter-board", "discord_butter_fpm": 100,
                     "discord_pilot_role": "PAC Pilot", "discord_staff_role": "PAC Staff", "discord_rank_roles": True,
                     "si_enabled": False, "si_va_key": "", "si_coupon": "", "si_dispatcher_freq": "118.94", "si_notes": ""}
+
+if AIRLINE:
+    DEFAULT_SETTINGS.update(pilot_id=DEFAULT_PROFILE["pilot_id"], filing_icao=FLIGHT_PREFIX,
+                            starting_capital=AIRLINE["starting_capital"], cargo_orders_enabled=False,
+                            mail_from_name=AIRLINE["name"], discord_pilot_role=f"{FLIGHT_PREFIX} Pilot",
+                            discord_staff_role=f"{FLIGHT_PREFIX} Staff", mail_auto_welcome=False)
 
 # Each pilot gets their own flight session, so several pilots can fly at once. state is this request's session;
 # SESSIONS holds them all, keyed by pilot ID.
@@ -285,7 +328,10 @@ def save_json(path, obj):
 
 
 def settings():
-    return {**DEFAULT_SETTINGS, **load_json(SETTINGS_PATH, {})}
+    st = {**DEFAULT_SETTINGS, **load_json(SETTINGS_PATH, {})}
+    if AIRLINE:
+        st.update(pilot_id=DEFAULT_PROFILE["pilot_id"], filing_icao=FLIGHT_PREFIX)
+    return st
 
 
 def patch_settings(changes):
@@ -358,6 +404,7 @@ def pilot_settings(st=None, pid=None):
 def public_settings(st=None):
     """Settings as the browser sees them: passwords and webhook addresses are secrets, so only whether they're set."""
     st = pilot_settings(st)
+    st.update(PUBLIC_OPERATOR)
     for key in acmi.DEFAULT_SETTINGS:  # Internal configuration only.
         st.pop(key, None)
     st["discord_enabled"] = bool(st.get("discord_webhook"))
@@ -380,6 +427,7 @@ def prepare_database(con):
     """Serialize schema changes across processes and commit before publishing readiness."""
     with con:
         con.execute("BEGIN IMMEDIATE")
+        airline_init.install(con, AIRLINE)
         con.execute("""CREATE TABLE IF NOT EXISTS pireps (
             id INTEGER PRIMARY KEY AUTOINCREMENT, filed_at REAL, mission_id TEXT, mission_title TEXT, category TEXT,
             flight_number TEXT, aircraft TEXT, registration TEXT, dep TEXT, arr TEXT, planned_arr TEXT,
@@ -1001,6 +1049,17 @@ def airport_obj(icao):
             "lon": a["lon"], "rwy_ft": a["rwy_ft"], "elev_ft": a["elev_ft"]}
 
 
+if AIRLINE:
+    import growth
+    for _route in AIRLINE.get("routes", []):
+        _number = _route["number"]
+        _flight = growth.build_route(None, _route["origin"], _route["destination"],
+                                     {"FLEET": _seed_fleet, "airport_obj": airport_obj,
+                                      "gc_distance_nm": gc_distance_nm, "FLIGHT_PREFIX": FLIGHT_PREFIX}, number=_number)
+        _flight["briefing"] = f"Scheduled general freight, {_flight['distance_nm']:,} nm."
+        ROUTES[_flight["id"]] = _flight
+    del _seed_fleet
+
 _DAILY_OFFERS = OrderedDict()
 _DAILY_OFFERS_LOCK = threading.Lock()
 
@@ -1140,9 +1199,9 @@ def build_charter(spec):
     prio = spec.get("priority") if spec.get("priority") in ("Standard", "High", "Critical") else "Standard"
     fn = "".join(ch for ch in str(spec.get("flight_number") or "").upper() if ch.isalnum())[:7]
     if not fn:
-        fn = f"PAC{8000 + int(time.time() * 1000) % 1000}"
+        fn = f"{FLIGHT_PREFIX}{8000 + int(time.time() * 1000) % 1000}"
     elif fn.isdigit():
-        fn = "PAC" + fn
+        fn = FLIGHT_PREFIX + fn
     cargo = clean_text(spec.get("cargo"), 80) or "General cargo"
     dist = gc_distance_nm(o["lat"], o["lon"], d["lat"], d["lon"])
     block = round(45 + dist / ac["cruise_ktas"] * 60 * 1.05)
@@ -1436,7 +1495,7 @@ PROFILES_DIR = DATA / "profiles"   # every other pilot's profile and photo; the 
 
 
 def founder_pid():
-    return load_json(SETTINGS_PATH, {}).get("pilot_id") or "PAC0001"
+    return settings().get("pilot_id") or "PAC0001"
 
 
 def _profile_pid(pid=None):
@@ -1490,7 +1549,7 @@ def load_profile(pid=None):
         return p
     row = _pilot_row(pid) or {}
     p = load_json(PROFILES_DIR / f"{pid}.json", None) or {
-        "title": "PAC line pilot", "callsign": "PAGANI", "bio": "", "credentials": [], "type_ratings": [],
+        "title": f"{FLIGHT_PREFIX} line pilot", "callsign": AIRLINE_CALLSIGN, "bio": "", "credentials": [], "type_ratings": [],
         "base": row.get("hub") or "", "secondary_base": "", "photo": "/static/pilot-photo-default.svg",
         "member_since": time.strftime("%Y-%m-%d", time.gmtime(row["joined"])) if row.get("joined") else ""}
     try:
@@ -1522,14 +1581,12 @@ def with_flair(p):
         return p
 
 
-AIRLINE_CALLSIGN = "PAGANI"
-
 
 def filing_icao(st=None):
     """The three-letter code PAC flights are filed under on VATSIM and IVAO. PAC stays the airline's own prefix on the
     website (PAC9613); on the networks the same flight is PGI9613, spoken "Pagani 9613" (CALLSIGN PAGANI in remarks)."""
     code = str((st or settings()).get("filing_icao") or "").strip().upper()
-    return code if re.fullmatch(r"[A-Z]{3}", code) else "PGI"
+    return code if re.fullmatch(r"[A-Z]{3}", code) else DEFAULT_SETTINGS["filing_icao"]
 
 
 def partner_tail(m, ac):
@@ -1548,7 +1605,7 @@ def site_flight_number(ofp, mission_id):
         return mission_id
     airline = str(ofp.get("airline") or "").upper()
     if not airline or airline == filing_icao():
-        airline = "PAC"
+        airline = FLIGHT_PREFIX
     return f"{airline}{ofp.get('flight_number')}"
 
 
@@ -1987,7 +2044,7 @@ def bootstrap():
     import auth
     if not auth.current():  # visitors: what the public pages need, nothing personal
         prof = load_profile(founder_pid())
-        return jsonify({"guest": True, "missions": [], "partners": PARTNERS, "fleet": serialize_fleet(), "divisions": DIVISIONS, "settings": {}, "phases": PHASES, "hubs": __import__("hubs").names(), "booking": None,
+        return jsonify({"guest": True, "missions": [], "partners": PARTNERS, "fleet": serialize_fleet(), "divisions": DIVISIONS, "settings": PUBLIC_OPERATOR, "phases": PHASES, "hubs": __import__("hubs").names(), "booking": None,
                         "routes": [], "cargo_types": CARGO_TYPES, "airframes": va.airframes(), "tour_legs": [], "tours": va.TOURS,
                         "featured": va.featured_routes(), "active_events": va.active_events(), "career": None, "ranks": va.ranks_effective(),
                         "checkride_id": va.CHECKRIDE_ID, "tour_progress": None, "rotations": va.ROTATIONS, "rotation_progress": None, "live_public": bool(settings().get("live_map_public")),
@@ -2150,6 +2207,12 @@ def save_settings():
     airline = [k for k in DEFAULT_SETTINGS if k in b and k not in PERSONAL_SETTINGS and k not in STAFF_ONLY_SETTINGS]
     if airline and not auth.is_staff():
         return jsonify({"error": "That's for staff only."}), 403
+    if AIRLINE and "starting_capital" in airline:
+        value = b["starting_capital"]
+        if type(value) not in (float, int) or not 0 <= value <= 10**12:
+            return jsonify(error="Invalid starting capital."), 400
+    if AIRLINE and any(k in airline and b[k] != DEFAULT_SETTINGS[k] for k in ("pilot_id", "filing_icao")):
+        return jsonify(error="The installed founder ID and airline ICAO are fixed."), 400
     if "fuel_economy" in b or "fuel_variability" in b:
         return jsonify(error="Use the staff Fuel economy page."), 403
     if "fuel_price_gal" in airline:
@@ -2559,7 +2622,8 @@ def dispatch_pilot():
     prof = load_profile(va.current_pilot_id())
     car = va.career(va.current_pilot_id())
     return {"name": " ".join(x for x in [RANK_ABBR.get(prof.get("rank"), prof.get("rank", "")), prof.get("name", "")] if x),
-            "id": va.current_pilot_id(), "rank": car["rank"]}
+            "id": va.current_pilot_id(), "rank": car["rank"],
+            **({"airline_callsign": AIRLINE_CALLSIGN, "airline_code": FLIGHT_PREFIX, "airline_name": AIRLINE["name"]} if AIRLINE else {})}
 
 
 import image_delivery
@@ -3604,7 +3668,7 @@ def all_bookings():
 
 def migrate_booking_file():
     """PAC used to keep one booking for the whole site. Move it to the pilot who made it, once."""
-    if not BOOKING_PATH.exists():
+    if AIRLINE or not BOOKING_PATH.exists():
         return
     b = load_json(BOOKING_PATH, None)
     if b:
@@ -3724,7 +3788,7 @@ def full_backup_zip(path):
                 if f.is_file():
                     z.write(f, f"{d}/{f.relative_to(DATA / d).as_posix()}")
                     files.append(f"{d}/…")
-        z.writestr(BACKUP_MARK, json.dumps({"airline": "Pagani Air Cargo", "created": time.time(), "files": sorted(set(files))}, indent=2))
+        z.writestr(BACKUP_MARK, json.dumps({"airline": AIRLINE["name"] if AIRLINE else "Pagani Air Cargo", "created": time.time(), "files": sorted(set(files))}, indent=2))
     return path
 
 
@@ -3770,7 +3834,7 @@ def backup_restore():
                     ok = con.execute("PRAGMA integrity_check").fetchone()[0] == "ok" and con.execute("SELECT COUNT(*) FROM pilots").fetchone()[0]
                     if ok:
                         prepare_database(con)
-            except _sq.Error:
+            except (_sq.Error, ValueError):
                 app.logger.exception("Backup database validation or migration failed")
                 ok = False
             if not ok:
@@ -4703,7 +4767,7 @@ def acars_app_hello():
     s = pilot_settings()
     booking = load_booking()
     ac = FLEET.get((booking or {}).get("aircraft"), {})
-    return jsonify({"airline": "Pagani Air Cargo", "pilot": dispatch_pilot(), "booking": booking,
+    return jsonify({"airline": AIRLINE["name"] if AIRLINE else "Pagani Air Cargo", "pilot": dispatch_pilot(), "booking": booking,
                     "aircraft": {"name": ac.get("name"), "sim": ac.get("sim"), "icao": ac.get("icao"),
                                  "mtow_lbs": ac.get("mtow_lbs"), "max_payload_lbs": ac.get("max_payload_lbs"),
                                  "ceiling_fl": ac.get("ceiling_fl") or CEILING_FL.get((booking or {}).get("aircraft"), 370),   # 1.4: max altitude estimate
@@ -5558,7 +5622,7 @@ def _insurance_policy():
 def finance():
     import datetime as _dt
     s = settings()
-    start = float(s.get("starting_capital") or economics.DEFAULT_START_CAPITAL)
+    start = economics.starting_capital(s, independent=AIRLINE is not None)
     import company
     staff = auth.is_staff()
     with db() as con:
@@ -6259,13 +6323,13 @@ def logbook_delete(pid):
     return jsonify({"ok": True})
 
 
-va.init({"db": db, "settings": settings, "FLEET": FLEET, "MISSIONS": MISSIONS, "ROUTES": ROUTES, "AIRPORTS": AIRPORTS, "PARTNERS": PARTNERS,
+va.init({"airline": AIRLINE, "FLIGHT_PREFIX": FLIGHT_PREFIX, "db": db, "settings": settings, "FLEET": FLEET, "MISSIONS": MISSIONS, "ROUTES": ROUTES, "AIRPORTS": AIRPORTS, "PARTNERS": PARTNERS,
          "founder_name": founder_name,
          "airport_obj": airport_obj, "gc_distance_nm": gc_distance_nm, "load_profile": load_profile, "clean_text": clean_text, "recent_aborts": recent_aborts,
          "num": num, "load_json": load_json, "save_json": save_json, "DATA": DATA, "acars_downloads": lambda: acars_downloads()})
 app.register_blueprint(va.bp)
 import group  # noqa: E402  (Pagani Aviation Group hub feed and PRA division)
-group.init({"issue_secret": issue_group_secret, "db": db, "settings": settings, "save_settings": patch_settings, "FLEET": FLEET, "career": va.career, "site": va.site,
+group.init({"airline": AIRLINE, "issue_secret": issue_group_secret, "db": db, "settings": settings, "save_settings": patch_settings, "FLEET": FLEET, "career": va.career, "site": va.site,
             "airport_name": lambda icao: (AIRPORTS.get(icao) or {}).get("city") or (AIRPORTS.get(icao) or {}).get("name")})
 app.register_blueprint(group.bp)
 import bridge  # noqa: E402  Interline Bridge: village freight handed on to PRA
@@ -6291,7 +6355,7 @@ botlink.init({"cargo_network": cargo_network, "AIRPORTS": AIRPORTS, "db": db, "s
 app.register_blueprint(botlink.bp)
 va.C["on_pirep_accepted"] = botlink.pirep_accepted
 import sayintentions as SI  # noqa: E402
-SI.init({"db": db, "settings": settings, "FLEET": FLEET, "AIRPORTS": AIRPORTS, "load_booking": load_booking,
+SI.init({"airline": AIRLINE, "db": db, "settings": settings, "FLEET": FLEET, "AIRPORTS": AIRPORTS, "load_booking": load_booking,
          "load_profile": load_profile, "va": va})
 
 
