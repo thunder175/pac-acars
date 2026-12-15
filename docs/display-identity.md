@@ -6,6 +6,9 @@ browser configuration request, staff control, new cookie, database migration or 
 
 ## Ownership and precedence
 
+The same file can instead select a [deployment-installed theme package](theme-packages.md).
+The following rules describe the original label-only format. The two forms cannot be combined.
+
 A trusted operator can exercise the display boundary in a disposable test installation. The only
 optional input is `display_identity.json` directly under the existing `PAC_DATA_DIR` (normally
 `data/`). Keep it out of version control. Use synthetic labels only. Other content, artwork,
@@ -49,7 +52,7 @@ No HTML, CSS, scripts, links, images or paths can be configured as resources.
 ## Resolution and recovery
 
 On opt-in, the worker verifies the existing logo, both wordmarks, favicon and share image are
-nonempty regular files. It checks four unique shell fragments, escapes HTML and serializes the
+nonempty regular files. It checks unique shell slots, escapes HTML and serializes the
 Organization object as JSON. One immutable response per worker has an ETag derived from the
 source, revision and result. Both existing URLs use this snapshot, including HEAD and conditional
 GET. Staging still adds its marker. An incompatible source, unreadable manifest or missing image

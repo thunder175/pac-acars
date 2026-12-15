@@ -48,6 +48,8 @@ with their existing owners. Review any new display slot separately.
 
 Use the [website color roles](docs/semantic-tokens.md) for new shared styling. Choose by purpose.
 Keep operational indicators and focus independent of brand colors. Preserve legacy PAC defaults.
+For [website theme packages](docs/theme-packages.md), keep the selector deployment-owned.
+Expose only approved colors and validated image bytes. Test the PAC fallback and both designs.
 
 ## 3. Workflow for a change (pac-acars)
 

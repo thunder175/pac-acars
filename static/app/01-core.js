@@ -4,6 +4,13 @@ function displayPhoto(src, width = 800) {
 }
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Only package pages opt into shared artwork. Keep label-only installations unchanged.
+const airlineBrand = (() => {
+  const link = document.querySelector("header a.brand[data-logo]");
+  if (!link) return {name:"Pagani Air Cargo", shortName:"PAC", logo:"/static/pac-logo.png", wordmark:"/static/pac-wordmark-white.png"};
+  const image = link.querySelector("img");
+  return {name:image.alt, shortName:image.alt, logo:link.dataset.logo, wordmark:image.getAttribute("src")};
+})();
 // a PAC air waybill number opens its public tracking page (pac-va.com/track/901-10000123)
 const trackAwb = a => /^\d{3}-\d{8}$/.test(a || "") ? `<a class="mono awb-track" href="/track/${a}" target="_blank" rel="noopener" title="Open the public tracking page">${esc(a)}</a>` : esc(a);
 const fmt = n => n == null || isNaN(n) ? "–" : Math.round(n).toLocaleString("en-US");

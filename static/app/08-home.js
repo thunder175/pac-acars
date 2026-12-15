@@ -309,12 +309,12 @@ async function renderHome(h, st) {
     <img class="bg" fetchpriority="high" decoding="async" ${illSrc(S.me ? "ill-briefing-room" : "ill-ramp-night", "100vw", "20261113")} alt=""><span class="ill-tag">Illustration</span>
     <div class="hero-in">
       ${live ? `<div class="live-pill"><i></i>${esc(S.booking?.flight_number || "")} in the air · ${esc(st.phase_label)}</div>` : ""}
-      <img class="wm" src="/static/pac-wordmark-white.png" alt="Pagani Air Cargo">
+      <img class="wm" src="${esc(airlineBrand.wordmark)}" alt="${esc(airlineBrand.name)}">
       ${S.me ? `<h1>Welcome back, ${esc(S.me.name)}</h1>
       <p>Your briefing, your bookings and what needs a crew today are on your dashboard.</p>
       <div class="row"><button class="btn light" onclick="show('dashboard')">Go to your dashboard</button><button class="btn ghost" onclick="show('missions')">Book a flight</button></div>`
       : `<h1>Real freight. Real paperwork. Real consequences.</h1>
-      <p>Pagani Air Cargo is a cargo-only virtual airline for Microsoft Flight Simulator and X-Plane. Every load has a waybill, a deadline and somewhere to be.</p>
+      <p>${esc(airlineBrand.name)} is a cargo-only virtual airline for Microsoft Flight Simulator and X-Plane. Every load has a waybill, a deadline and somewhere to be.</p>
       <div class="row"><a class="btn light" href="#apply" id="heroApply">Apply to fly</a>${PUBLIC_VIEWS.includes("live") ? `<button class="btn ghost" onclick="show('live')">Watch a flight live</button>` : `<button class="btn ghost" onclick="(S.me ? show('network') : location.href='/network')">See the cargo network</button>`}<button class="btn ghost" onclick="show('fleet')">Meet the fleet</button></div>`}
     </div>
   </section>
@@ -333,7 +333,7 @@ async function renderHome(h, st) {
   </div></section>
   ${whyPacHTML()}
 
-  ${news.filter(n => n !== ceoLetterOf(news)).length ? `<div class="section-h"><div><div class="kicker">Company news</div><h2>What's happening at PAC</h2></div></div>${newsCards(news.filter(n => n !== ceoLetterOf(news)))}` : ""}
+  ${news.filter(n => n !== ceoLetterOf(news)).length ? `<div class="section-h"><div><div class="kicker">Company news</div><h2>What's happening at ${esc(airlineBrand.shortName)}</h2></div></div>${newsCards(news.filter(n => n !== ceoLetterOf(news)))}` : ""}
 
   ${shots.length ? `<div class="section-h"><div><div class="kicker">From the flight deck</div><h2>Gallery</h2></div><button class="btn ghost small" onclick="show('gallery')">See all screenshots</button></div>${shotTiles(shots.slice(0, 8), "home")}` : ""}
 
@@ -389,7 +389,7 @@ async function renderHome(h, st) {
     </div>
   </div>
 
-  <div class="section-h"><div><div class="kicker">Our story</div><h2>Why PAC exists</h2></div></div>
+  <div class="section-h"><div><div class="kicker">Our story</div><h2>Why ${esc(airlineBrand.shortName)} exists</h2></div></div>
   <article class="founder pac-story"><figure class="story-fig"><img ${illSrc("ill-hq-dusk", "(max-width: 760px) 100vw, 560px")} alt="Illustration of the PAC headquarters and freight terminal at KCVG at dusk, with PAC freighters on the apron" loading="lazy" width="1600" height="900"><span class="ill-tag">Illustration</span></figure>
     <div><blockquote>${esc(site.story)}</blockquote></div></article>
 
@@ -399,7 +399,7 @@ async function renderHome(h, st) {
 
   ${networkPartners(h)}
 
-  <div class="section-h"><div><div class="kicker">Tools &amp; technology</div><h2>What PAC flies with</h2><p>The platforms and add-ons behind every PAC flight. We integrate directly with some of them.</p></div></div>
+  <div class="section-h"><div><div class="kicker">Tools &amp; technology</div><h2>What ${esc(airlineBrand.shortName)} flies with</h2><p>The platforms and add-ons behind every PAC flight. We integrate directly with some of them.</p></div></div>
   <div class="tech-grid">${TECH_PARTNERS.map(p => `<a class="tech-card"${p.url ? ` href="${esc(p.url)}" target="_blank" rel="noopener"` : ""}><span class="tech-kind">${esc(p.kind)}</span>${p.logo ? `<span class="tech-logo"><img class="light ${esc(p.logoClass || '')}" src="${esc(p.logo)}" alt="${esc(p.logoAlt || p.name)}" loading="lazy"><img class="dark ${esc(p.logoClass || '')}" src="${esc(p.logoDark || p.logo)}" alt="${esc(p.logoAlt || p.name)}" loading="lazy"></span>` : ""}<b>${esc(p.name)}</b><span class="tech-desc">${esc(p.desc)}</span></a>`).join("")}</div>
   <p class="muted" style="font-size:12px;margin:8px 0 0">Product and company names are trademarks of their respective owners. Pagani Air Cargo is a non-commercial flight-simulation community; these references don't imply endorsement or affiliation beyond the integrations noted.</p>
 
@@ -412,9 +412,9 @@ async function renderHome(h, st) {
 
   ${discordWidget(site)}
 
-  <div class="section-h" id="apply"><div><div class="kicker">Join the crew</div><h2>Fly for Pagani Air Cargo</h2></div><button class="btn ghost small" onclick="show('handbook')">Read the handbook</button></div>
+  <div class="section-h" id="apply"><div><div class="kicker">Join the crew</div><h2>Fly for ${esc(airlineBrand.name)}</h2></div><button class="btn ghost small" onclick="show('handbook')">Read the handbook</button></div>
   <div class="apply">
-    <div class="pitch"><h2>Get your wings in red</h2><p style="margin:0">${esc(site.recruiting)}</p>
+    <div class="pitch"><h2>${airlineBrand.shortName === "PAC" ? "Get your wings in red" : "Get your wings"}</h2><p style="margin:0">${esc(site.recruiting)}</p>
       <ol><li>Apply below. Staff review every application.</li><li>Choose a supported training airport for your free 737 line checkride. ACARS grades it.</li><li>Join the line as a Second Officer on the 737 and 727, and work your way to the 747-8F.</li></ol></div>
     <form id="applyForm" autocomplete="on">
       <div class="field"><label for="ap_name">Full name</label><input id="ap_name" name="name" required autocomplete="name"></div>
@@ -429,7 +429,7 @@ async function renderHome(h, st) {
         <option>X-Plane Community forum</option><option>X-Plane.org forums</option><option>Flightsim.to</option><option>Hangar Addons</option>
         <option>My Next Airline</option><option>VATSIM forum</option><option>IVAO forum</option><option>Discord</option>
         <option>A friend / word of mouth</option><option>Other</option></select></div>
-      <div class="field full"><label for="ap_why">Why do you want to fly with PAC?</label><textarea id="ap_why" name="motivation" rows="3"></textarea></div>
+      <div class="field full"><label for="ap_why">Why do you want to fly with ${esc(airlineBrand.shortName)}?</label><textarea id="ap_why" name="motivation" rows="3"></textarea></div>
       <label class="full" style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><input type="checkbox" name="agree" style="margin-top:3px;accent-color:#fff"> I've read the <a href="#handbook" onclick="show('handbook');return false">pilot handbook</a> and will fly by its rules.</label>
       <p class="full ap-privacy">Staff use your details only to review your application and, if you join, to run your PAC account. See the <a href="#privacy" onclick="show('privacy');return false">privacy policy</a>.</p>
       <div class="full"><button class="btn light" type="submit" style="background:#fff;color:var(--action);border-color:#fff">Submit application</button></div>
@@ -696,7 +696,7 @@ function siteFooter(site) {
   const year = new Date().getFullYear();
   return `<footer class="site-foot" aria-label="About this website">
     <div class="sf-grid">
-      <div class="sf-brand"><img src="/static/pac-wordmark-white.png" alt="Pagani Air Cargo" width="120">
+      <div class="sf-brand"><img src="${esc(airlineBrand.wordmark)}" alt="${esc(airlineBrand.name)}" width="120">
         <p>Pagani Air Cargo is a virtual airline for flight simulation. It is a free, non-commercial hobby community: it is not a real airline, carries no real cargo, and is not affiliated with any real-world airline or aviation company.</p></div>
       <div class="sf-links" role="navigation" aria-label="Pilots"><h3>Pilots</h3><a href="#apply" onclick="show('home');setTimeout(()=>$('#apply')?.scrollIntoView({behavior:'smooth'}),100);return false">Apply to fly</a><a href="#handbook" onclick="show('handbook');return false">Pilot handbook</a><a href="#fleet" onclick="show('fleet');return false">The fleet</a><a href="#gallery" onclick="show('gallery');return false">Gallery</a><a href="#roster" onclick="show('roster');return false">Roster &amp; flight log</a>${S.me ? `<a href="#downloads" onclick="show('downloads');return false">Downloads</a>` : ""}</div>
       <div class="sf-links" role="navigation" aria-label="Group"><h3>Pagani Aviation Group</h3><a href="https://pra.pac-va.com" target="_blank" rel="noopener">Pagani Remote Aviation ↗</a><a href="https://bridge.pac-va.com" target="_blank" rel="noopener" title="Freight PAC hands to partner airlines, and where it is now">Interline Bridge: live handovers ↗</a></div>

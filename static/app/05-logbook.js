@@ -321,7 +321,7 @@ function renderRecap(r) {
   if (!r.flights) { el.innerHTML = `<div class="notice">No flights in ${esc(r.label)} yet.</div>`; return; }
   const d = (a, b) => a === b ? "" : `<small class="${a > b ? "up" : "down"}">${a > b ? "▲" : "▼"} ${Math.abs(Math.round((a - b) * 10) / 10)} vs ${new Date(r.vs_previous.month + "-01T00:00Z").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</small>`;
   el.innerHTML = `<div class="recap">
-    <div class="recap-head"><img src="/static/pac-wordmark-white.png" alt="PAC"><div><span>Month in review</span><b>${esc(r.label)}</b></div></div>
+    <div class="recap-head"><img src="${esc(airlineBrand.wordmark)}" alt="${esc(airlineBrand.shortName)}"><div><span>Month in review</span><b>${esc(r.label)}</b></div></div>
     <div class="stat-tiles recap-tiles">
       <div><span>Flights</span><b>${r.flights}</b>${d(r.flights, r.vs_previous.flights)}</div><div><span>Block hours</span><b>${r.hours}</b>${d(r.hours, r.vs_previous.hours)}</div>
       <div><span>Distance</span><b>${fmt(r.distance_nm)} nm</b></div><div><span>Cargo</span><b>${fmt(r.cargo_lbs)} lb</b></div>

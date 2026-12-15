@@ -3,7 +3,7 @@ function paystubHTML(s) {
   const me = S.me || {};
   const row = l => `<tr><td>${esc(l.label)}</td><td class="r ${moneyCls(l.amount)}"><b>${l.amount > 0 ? "+" : ""}${money(l.amount, true)}</b></td></tr>`;
   return `<article class="paystub">
-    <div class="ps-head"><div class="ps-brand"><img class="ps-logo" src="/static/pac-logo.png" alt="PAC"><span class="ps-name">Pagani Air Cargo</span></div>
+    <div class="ps-head"><div class="ps-brand"><img class="ps-logo" src="${esc(airlineBrand.logo)}" alt="${esc(airlineBrand.shortName)}"><span class="ps-name">${esc(airlineBrand.name)}</span></div>
       <div class="ps-title"><h2>Pay Statement</h2><div class="muted">${esc(s.period || "")}</div></div></div>
     <div class="ps-meta">
       <div><span>Pilot</span><b>${esc(me.id || "")} · ${esc(displayName(S.profile) || me.name || "")}</b></div>
@@ -533,7 +533,7 @@ function badgeHtml(p, car, staff, opts = {}) {
       <div class="crewid-inner">
         <div class="crewid-face crewid-front">
           ${badgeGuilloche(b.n * 17)}
-          <div class="crewid-top"><img src="/static/pac-wordmark-white.png" alt="Pagani Air Cargo"><span>CREW</span></div>
+          <div class="crewid-top"><img src="${esc(airlineBrand.wordmark)}" alt="${esc(airlineBrand.name)}"><span>CREW</span></div>
           <div class="crewid-micro" aria-hidden="true">${esc(micro)}</div>
           <div class="crewid-body">
             <div class="crewid-photo"><img src="${esc(b.photo)}" alt="Portrait of ${esc(b.name)}"><i class="holo" aria-hidden="true"></i>
