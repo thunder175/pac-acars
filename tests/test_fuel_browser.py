@@ -64,6 +64,12 @@ def exercise(A, base):
             expect(desk.get_by_role("status")).to_contain_text("Settings saved")
 
         shot("manual")
+        mode.select_option("manual_regional")
+        expect(desk.locator("#fuelOffline")).to_be_visible()
+        expect(desk.locator("#fuelRefresh")).to_be_disabled()
+        submit("#fuelPolicy button")
+        expect(desk.locator("#fuelOffline")).to_contain_text("Not Required")
+        expect(desk.locator("#fuelExternal")).to_be_hidden()
         mode.select_option("market_indexed")
         desk.locator("#fuelWorld").fill("0.15")
         submit("#fuelPolicy button")
