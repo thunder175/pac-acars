@@ -189,7 +189,7 @@ async function renderBridgeBox(g) {
   const st = g.status || {}, n = g.counts || {};
   const when = t => t ? new Date(t * 1000).toLocaleString() : "never";
   const health = !g.enabled ? `<span class="muted">Off.</span>`
-    : st.last_error ? `<span style="color:var(--red)"><b>Last try failed:</b> ${esc(st.last_error)}</span>`
+    : st.last_error ? `<span style="color:var(--error)"><b>Last try failed:</b> ${esc(st.last_error)}</span>`
     : `<span style="color:var(--ok-ink)">Working. Last checked ${esc(when(st.last_ok))}.</span>`;
   box.innerHTML = `<label class="switch-row" style="margin:0 0 8px"><input type="checkbox" id="brOn" ${g.enabled ? "checked" : ""}><span><b>Trade freight with Interline members through the Bridge</b><br><span class="muted" style="font-size:13px">${health}</span></span></label>
     <div class="field" style="margin:0 0 8px"><label for="brUrl">Bridge address</label><input id="brUrl" value="${esc(g.url)}" placeholder="https://bridge.pac-va.com" style="width:100%;font-family:var(--mono);font-size:12px"></div>
@@ -384,7 +384,7 @@ async function loadMailBox() {
     <div class="row" style="margin-top:8px"><button class="btn small" type="button" id="mlSave">Save email settings</button>
       <button class="btn ghost small" type="button" id="mlTest" ${m.ready ? "" : "disabled"}>Send a test letter…</button>
       <button class="btn ghost small" type="button" id="mlDiag">Check the connection</button>
-      <span class="muted" style="font-size:13px">${m.last_error ? `<span style="color:var(--red)">${esc(m.last_error)}</span>`
+      <span class="muted" style="font-size:13px">${m.last_error ? `<span style="color:var(--error)">${esc(m.last_error)}</span>`
         : m.last_ok ? `Last sent ${esc(when(m.last_ok))} to ${esc(m.last_to || "")}` : m.ready ? "Ready. Nothing sent yet." : "Not set up: letters are copied by hand."}</span></div>`;
   $("#mlSave").onclick = async () => {
     const body = { mail_from: $("#mlFrom").value, mail_from_name: $("#mlName").value, mail_reply_to: $("#mlReply").value,
@@ -403,7 +403,7 @@ async function loadMailBox() {
     const tick = v => v === true ? "✓" : v === false ? "✗" : "–";
     $("#linkTitle").textContent = "Email connection check";
     $("#linkUrl").closest(".row").hidden = true; $("#linkDlg").querySelector(".dlg-body > p.muted").hidden = true;
-    $("#linkText").innerHTML = `<p class="muted" style="font-size:13px">Server <b>${esc(d.host)}</b> · sign-in name <b>${esc(d.user)}</b> · app password <b>${d.password_length} characters</b>${/gmail|google/i.test(d.host || "") && d.password_length && d.password_length !== 16 ? ` <span style="color:var(--red)">(a Google app password is 16)</span>` : ""}</p>
+    $("#linkText").innerHTML = `<p class="muted" style="font-size:13px">Server <b>${esc(d.host)}</b> · sign-in name <b>${esc(d.user)}</b> · app password <b>${d.password_length} characters</b>${/gmail|google/i.test(d.host || "") && d.password_length && d.password_length !== 16 ? ` <span style="color:var(--error)">(a Google app password is 16)</span>` : ""}</p>
       ${d.advice ? `<div class="notice" style="margin:8px 0">${esc(d.advice)}${d.suggest ? ` <button class="btn small" type="button" id="mlUseSuggest" style="margin-left:6px">Use port ${d.suggest.smtp_port}</button>` : ""}</div>` : ""}
       ${d.steps.map(([n, ok, note]) => `<p>${tick(ok)} <b>${esc(n)}</b> — ${esc(note)}</p>`).join("")}
       ${d.ports.map(p => `<div class="diag-port"><b>Port ${p.port} (${esc(p.security.toUpperCase())})</b>
@@ -443,7 +443,7 @@ async function loadDiscordBox() {
     <label class="switch-row"><input type="checkbox" id="dcDep" ${d.departures ? "checked" : ""}><span><b>Post departures</b> <span class="muted" style="font-size:13px">when the takeoff roll begins</span></span></label>
     <label class="switch-row"><input type="checkbox" id="dcArr" ${d.arrivals ? "checked" : ""}><span><b>Post arrivals</b> <span class="muted" style="font-size:13px">when the PIREP is filed, with the landing and grade</span></span></label>
     <div class="row" style="margin-top:8px"><button class="btn ghost small" type="button" id="dcTest" ${d.webhook_set ? "" : "disabled"}>Send a test message</button>
-      <span class="muted" style="font-size:13px">${d.last_error ? `<span style="color:var(--red)">Last problem: ${esc(d.last_error)}</span>` : d.last_ok ? `Last posted ${esc(when(d.last_ok))}` : d.webhook_set ? "Nothing posted yet." : "Not set up."}</span></div>`;
+      <span class="muted" style="font-size:13px">${d.last_error ? `<span style="color:var(--error)">Last problem: ${esc(d.last_error)}</span>` : d.last_ok ? `Last posted ${esc(when(d.last_ok))}` : d.webhook_set ? "Nothing posted yet." : "Not set up."}</span></div>`;
   const save = async body => { try { const r = await api("/api/staff/discord", { method: "POST", body }); S.settings.discord_enabled = !!r.webhook_set; if (el.isConnected) loadDiscordBox(); toast("Discord settings saved."); } catch (e) { toast(e.message, 8000); } };
   $("#dcSave").onclick = () => { const v = $("#dcUrl").value.trim(); if (!v) { toast("Paste the webhook address first."); return; } save({ webhook: v }); };
   if ($("#dcRemove")) $("#dcRemove").onclick = () => { if (confirm("Stop posting to Discord and forget the webhook?")) save({ webhook: "" }); };
@@ -792,7 +792,7 @@ function renderPilotStrip() {
   (S.news ? Promise.resolve(S.news) : loadNews()).then(n => { const b = $("#boardNotams"); if (b) b.innerHTML = notamBars(n); });
   el.innerHTML = `<span>You're at</span><b class="loc">${esc(me.location?.icao || "")}</b><span class="muted">${esc(me.location?.city || me.location?.name || "")}</span>
     <span class="sp"></span><span>Wallet <b class="wal ${moneyCls(me.balance)}">${money(me.balance, true)}</b></span>
-    <label ${S.board === "training" ? "hidden" : ""} style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="fromHere" ${S.fromHere ? "checked" : ""} style="accent-color:var(--red)">Only flights from ${esc(me.location?.icao || "here")}</label>
+    <label ${S.board === "training" ? "hidden" : ""} style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="fromHere" ${S.fromHere ? "checked" : ""} style="accent-color:var(--selection)">Only flights from ${esc(me.location?.icao || "here")}</label>
     <button class="btn small" type="button" onclick="openJumpseat()">Jumpseat</button>
     ${Number(me.balance) <= 0 ? `<span class="ux-wallet-help">Taking a type checkride? <button type="button" class="journey-text-button" onclick="show('career/qualifications')">Check free company travel →</button></span>` : ''}`;
   $("#fromHere").onchange = e => { S.fromHere = e.target.checked; renderMissions(); };
@@ -845,7 +845,7 @@ function walletPanel(me, wallet) {
   return `<div class="section-h"><div><h2>Pay and wallet</h2><p>${esc(me.rank)}s earn $${me.pay_rate} per block hour, plus ${me.profit_share_pct}% of each flight's profit, and a weekly base for flying. Spend it on jumpseats to reposition.</p></div><div class="row" style="gap:8px"><button class="btn small outline" onclick="openPaystub()">Pay statement</button><button class="btn small" onclick="openJumpseat()">Jumpseat</button></div></div>
     <div class="wallet-hero"><div><span>Wallet</span><b>${money(me.balance, true)}</b></div><div><span>Location</span><b>${esc(me.location?.icao || "")}</b></div>
       <div><span>Earned all time</span><b>${money(me.earned, true)}</b></div><div><span>Spent on travel</span><b>${money(me.spent_travel, true)}</b></div></div>
-    <p style="margin:10px 0 0"><a href="#shop" onclick="show('shop');return false" style="color:var(--red);font-weight:700">Visit the PAC shop →</a>${me.spent_shop ? ` <span class="muted">· ${money(me.spent_shop, true)} spent there so far</span>` : ""}</p>
+    <p style="margin:10px 0 0"><a href="#shop" onclick="show('shop');return false" style="color:var(--interaction);font-weight:700">Visit the PAC shop →</a>${me.spent_shop ? ` <span class="muted">· ${money(me.spent_shop, true)} spent there so far</span>` : ""}</p>
     ${entries.length ? `<section class="panel" style="margin-top:14px"><table class="fin-table"><thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="r">Amount</th></tr></thead><tbody>
       ${entries.map(t => `<tr><td>${new Date(t.time * 1000).toISOString().substr(0, 10)}</td><td>${esc(kinds[t.kind] || t.kind)}</td><td>${esc(t.description)}</td><td class="r ${moneyCls(t.amount)}"><b>${t.amount > 0 ? "+" : ""}${money(t.amount, true)}</b></td></tr>`).join("")}</tbody></table>${pager}</section>` : `<p class="muted">No wallet transactions yet.</p>`}`;
 }

@@ -68,7 +68,7 @@ html[data-design="loadsheet"] header {
   scrollbar-width: thin;
 }
 html[data-design="loadsheet"] header .brand {
-  background: var(--red);
+  background: var(--brand);
   padding: 22px 22px 18px;
   display: flex;
   flex-direction: column;
@@ -119,11 +119,11 @@ html[data-design="loadsheet"] header nav > button:hover { background: var(--rail
 html[data-design="loadsheet"] header nav > button[aria-current="true"] {
   color: #fff;
   font-weight: 700;
-  border-left-color: var(--red);
-  background: rgba(200, 0, 0, .16);
+  border-left-color: var(--nav-active);
+  background: var(--nav-active-bg);
 }
 html[data-design="loadsheet"] header nav > button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-html[data-design="loadsheet"] header .nav-badge { background: var(--red); color: #fff; }
+html[data-design="loadsheet"] header .nav-badge { background: var(--notification); color: #fff; }
 
 /* pilot, flight pill, settings and sign-in at the foot of the rail */
 html[data-design="loadsheet"] header .pilot {
@@ -155,7 +155,7 @@ html[data-design="loadsheet"] header .pilot > button {
   font: 600 14px var(--font);
 }
 html[data-design="loadsheet"] header .pilot > button:hover { border-color: #fff; color: #fff; }
-html[data-design="loadsheet"] header .pilot > .signin-btn { background: var(--red) !important; border-color: var(--red) !important; color: #fff !important; }
+html[data-design="loadsheet"] header .pilot > .signin-btn { background: var(--action) !important; border-color: var(--action) !important; color: #fff !important; }
 
 /* ---------------- the page beside the rail ---------------- */
 html[data-design="loadsheet"] main {
@@ -196,7 +196,7 @@ html[data-design="loadsheet"] .coll,
 html[data-design="loadsheet"] .recap { border-radius: 0; }
 html[data-design="loadsheet"] .waybill { border-color: var(--line); }
 html[data-design="loadsheet"] .waybill:hover { border-color: var(--ink); }
-html[data-design="loadsheet"] .waybill[aria-selected="true"] { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+html[data-design="loadsheet"] .waybill[aria-selected="true"] { border-color: var(--selection); box-shadow: inset 0 0 0 1px var(--selection); }
 html[data-design="loadsheet"] .tag { border-radius: 0; font-family: var(--font); }
 html[data-design="loadsheet"] .chip { border-radius: 0; }
 html[data-design="loadsheet"] input,
@@ -254,7 +254,7 @@ html[data-design="loadsheet"] .recap-head span { text-transform: none; letter-sp
     border-bottom: 3px solid transparent;
     white-space: nowrap;
   }
-  html[data-design="loadsheet"] header nav > button[aria-current="true"] { border-bottom-color: var(--red); background: none; }
+  html[data-design="loadsheet"] header nav > button[aria-current="true"] { border-bottom-color: var(--nav-active); background: none; }
   html[data-design="loadsheet"] header .pilot {
     margin: 0 0 0 auto;
     padding: 0;

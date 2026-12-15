@@ -46,6 +46,9 @@ For new website display labels that repeat an identity field already covered by
 Keep literal PAC defaults in the shipped shell. Leave operational identifiers and staff-owned copy
 with their existing owners. Review any new display slot separately.
 
+Use the [website color roles](docs/semantic-tokens.md) for new shared styling. Choose by purpose.
+Keep operational indicators and focus independent of brand colors. Preserve legacy PAC defaults.
+
 ## 3. Workflow for a change (pac-acars)
 
 ```bash

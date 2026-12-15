@@ -14,7 +14,7 @@ html:not([data-design="loadsheet"]) body>header nav>button,html:not([data-design
 html:not([data-design="loadsheet"]) .nav-more{height:44px}
 html:not([data-design="loadsheet"]) body>header .pilot{max-width:100%;flex-wrap:wrap;margin-left:auto}
 .pilot-chip{min-width:0;max-width:100%}.pilot-chip>span{overflow-wrap:anywhere}
-.ux-wallet-help .journey-text-button{color:var(--red)}
+.ux-wallet-help .journey-text-button{color:var(--interaction)}
 html[data-theme="dark"] .ux-wallet-help .journey-text-button{color:#ffb0b0}
 @media(max-width:1560px){html:not([data-design="loadsheet"]) body>header nav{order:3;flex-basis:100%}}
 @media(max-width:1080px){.career-path{grid-template-columns:repeat(3,minmax(0,1fr))}.ux-activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

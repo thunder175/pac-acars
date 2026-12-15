@@ -1,6 +1,6 @@
 /* Weekly group flight page and the home-page strip. Uses the site's color tokens, so light, dark and both
    designs (Load Sheet and Classic) all work. */
-.gf-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--white);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--red);margin:0 0 18px}
+.gf-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--white);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--brand);margin:0 0 18px}
 .gf-main{padding:26px 28px}
 .gf-main h2{font-size:30px;line-height:1.1;margin:6px 0 18px}
 .gf-route{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:16px;margin-bottom:20px}
@@ -42,18 +42,18 @@
 .gf-form label.check input{width:auto}
 .gf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 14px}
 #gfAnn{font-family:var(--mono);font-size:13px;width:100%;margin-bottom:8px}
-.gf-strip{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:6px 22px;background:var(--white);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--red);padding:14px 20px;margin:16px 0;text-decoration:none}
-.gf-strip:hover{border-color:var(--red)}
+.gf-strip{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:6px 22px;background:var(--white);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--brand);padding:14px 20px;margin:16px 0;text-decoration:none}
+.gf-strip:hover{border-color:var(--interaction)}
 .gf-strip b{font-size:16px}
 .gf-strip span:not(.kicker){color:var(--steel);font-size:14px}
-.gf-strip .gf-strip-go{color:var(--red);font-weight:700}
+.gf-strip .gf-strip-go{color:var(--interaction);font-weight:700}
 @media (max-width:1000px){.gf-hero{grid-template-columns:1fr}.gf-map{border-left:0;border-top:1px solid var(--line);min-height:260px}.gf-cols{grid-template-columns:1fr}.gf-strip{grid-template-columns:1fr}}
 @media (max-width:560px){.gf-route span{display:none}.gf-main{padding:18px}.gf-route b{font-size:26px}.gf-when{grid-template-columns:1fr}.gf-main h2{font-size:24px}}
 
 /* Live map: Flat / Globe switch and the globe view */
 .seg-switch{display:inline-flex;border:1px solid var(--line);background:var(--white);margin-left:auto}
 .seg-switch button{border:0;background:none;padding:7px 14px;font-weight:600;font-size:14px;color:var(--steel);cursor:pointer}
-.seg-switch button[aria-pressed="true"]{background:var(--red);color:#fff}
+.seg-switch button[aria-pressed="true"]{background:var(--selection);color:#fff}
 #liveRoot .profile-bar{gap:16px;flex-wrap:wrap}
 .live-globe{position:relative;background:radial-gradient(circle at 50% 45%,#1b2433 0%,#0b0e14 70%)}
 .globe-loading{color:#cfd5de;padding:24px;margin:0}

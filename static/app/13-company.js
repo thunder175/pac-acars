@@ -206,7 +206,7 @@ async function commAccounts(body) {
   let d; try { d = await api("/api/staff/accounts"); } catch (e) { body.innerHTML = `<div class="notice err">${esc(e.message)}</div>`; return; }
   const row = a => `<tr><td><b>${esc(a.shipper)}</b></td><td>${tierTag(a.tier)} <span class="muted">${a.score}</span></td><td class="r">${fmt(a.on_time)}</td><td class="r">${fmt(a.late)}</td><td class="r">${fmt(a.failed)}</td><td class="r">${fmt(a.rolled)}</td><td class="r">${fmt(a.shipments)}</td></tr>`;
   body.innerHTML = `<p class="muted" style="max-width:90ch">Every shipper's standing over the last 90 days. On-time deliveries raise it; late, failed and rolled shipments lower it. Answering complaints well and keeping freight on time wins an account back.</p>
-    ${d.needs_attention.length ? `<div class="notice" style="border-left:3px solid var(--red)"><b>Needs attention (${d.needs_attention.length}):</b> ${d.needs_attention.map(a => esc(a.shipper) + " · " + esc(a.tier)).join(" &nbsp;|&nbsp; ")}</div>` : ""}
+    ${d.needs_attention.length ? `<div class="notice" style="border-left:3px solid var(--warning)"><b>Needs attention (${d.needs_attention.length}):</b> ${d.needs_attention.map(a => esc(a.shipper) + " · " + esc(a.tier)).join(" &nbsp;|&nbsp; ")}</div>` : ""}
     ${d.accounts.length ? `<div class="table-wrap"><table class="fin-table"><thead><tr><th>Shipper</th><th>Standing</th><th class="r">On time</th><th class="r">Late</th><th class="r">Failed</th><th class="r">Rolled</th><th class="r">Shipments</th></tr></thead><tbody>${d.accounts.map(row).join("")}</tbody></table></div>` : `<p class="muted">No shipper activity in the last 90 days yet.</p>`}`;
 }
 async function commLanes(body) {
