@@ -167,6 +167,8 @@ async function addZoneOverlayGlobe(map, wrap) {
 let worldData;
 // Illustrations come in 640, 1024 and 1600 px widths: the browser picks the smallest that's sharp at the size shown.
 function illSrc(name, sizes, v = "") {
+  // A bundled srcset would otherwise win over the selected package image.
+  if (themeArtwork[name]) return `src="${esc(themeArtwork[name])}"`;
   const q = v ? `?v=${v}` : "";
   return `src="/static/illustrations/${name}.webp${q}" srcset="/static/illustrations/640/${name}.webp${q} 640w, /static/illustrations/1024/${name}.webp${q} 1024w, /static/illustrations/${name}.webp${q} 1600w" sizes="${sizes}"`;
 }

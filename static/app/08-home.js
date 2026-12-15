@@ -358,7 +358,7 @@ async function renderHome(h, st) {
     <button class="btn small" style="align-self:flex-start;position:relative;z-index:1" onclick="flyMission('${m.id}')">Take this flight</button></div>`).join("")}</div>` : ""}
 
   <div class="section-h"><div><div class="kicker">The liveries</div><h2>${(NUM_WORDS[codes.length] || codes.length).toString().replace(/^./, c => c.toUpperCase())} freighters, one red</h2><p>Flown in Microsoft Flight Simulator and X-Plane.</p></div><button class="btn ghost small" onclick="show('fleet')">Fleet details</button></div>
-  <div class="livery-grid">${[...codes].sort((a, b) => (b === "B77F") - (a === "B77F")).map(k => `<button data-photo="${k}" aria-label="Enlarge the ${esc(S.fleet[k].name)}"><img src="${esc(displayPhoto(S.fleet[k].thumb || S.fleet[k].photo))}" alt="" loading="lazy"><span>${esc(S.fleet[k].name)}${S.fleet[k].sim === "X-Plane" ? " · XP" : ""}</span></button>`).join("")}${codes.length % 3 === 2 ? `<button class="livery-more" onclick="show('fleet')"><b>Meet the whole fleet</b><small>Specs, airframes and where they are now</small></button>` : ""}</div>
+  <div class="livery-grid">${[...codes].sort((a, b) => (b === "B77F") - (a === "B77F")).map(k => `<button data-photo="${k}" aria-label="Enlarge the ${esc(S.fleet[k].name)}"><img src="${esc(displayPhoto(fleetArtwork(k, S.fleet[k].thumb || S.fleet[k].photo)))}" alt="" loading="lazy"><span>${esc(S.fleet[k].name)}${S.fleet[k].sim === "X-Plane" ? " · XP" : ""}</span></button>`).join("")}${codes.length % 3 === 2 ? `<button class="livery-more" onclick="show('fleet')"><b>Meet the whole fleet</b><small>Specs, airframes and where they are now</small></button>` : ""}</div>
 
   <div class="section-h"><div><div class="kicker">The network</div><h2>${fmt(t.routes)} routes across ${fmt(t.stations)} stations</h2></div><button class="btn ghost small" onclick="S.board='network';show('missions')">Browse the network</button></div>
   <div class="net-split"><div id="homeMap"></div>
@@ -390,7 +390,7 @@ async function renderHome(h, st) {
   </div>
 
   <div class="section-h"><div><div class="kicker">Our story</div><h2>Why ${esc(airlineBrand.shortName)} exists</h2></div></div>
-  <article class="founder pac-story"><figure class="story-fig"><img ${illSrc("ill-hq-dusk", "(max-width: 760px) 100vw, 560px")} alt="Illustration of the PAC headquarters and freight terminal at KCVG at dusk, with PAC freighters on the apron" loading="lazy" width="1600" height="900"><span class="ill-tag">Illustration</span></figure>
+  <article class="founder pac-story"><figure class="story-fig"><img ${illSrc("ill-hq-dusk", "(max-width: 760px) 100vw, 560px")} alt="${themeArtwork['ill-hq-dusk'] ? esc(airlineBrand.name) + ' headquarters' : 'Illustration of the PAC headquarters and freight terminal at KCVG at dusk, with PAC freighters on the apron'}" loading="lazy" width="1600" height="900"><span class="ill-tag">Illustration</span></figure>
     <div><blockquote>${esc(site.story)}</blockquote></div></article>
 
   ${Object.keys(S.partners || {}).length ? `<div class="section-h"><div><div class="kicker">Partners</div><h2>Flying alongside the biggest names in cargo</h2><p>When these operators are short of qualified captains, they hire PAC pilots to fly their aircraft. PAC crews also ride their freighters on partner jumpseat agreements.</p></div><button class="btn ghost small" onclick="S.board='partners';show('missions')">Partner crew requests</button></div>
@@ -448,7 +448,7 @@ async function renderHome(h, st) {
   if (hero && S.me) hero.insertAdjacentHTML('afterend', `<section class="home-next" id="homeNext">${homeNextHTML(st)}</section>`);
   if (hero && S.me && !S.me.activity) loadMe().then(() => { const hn = $("#homeNext"); if (hn) hn.innerHTML = homeNextHTML(st); }).catch(() => {});
   if ($("#heroApply")) $("#heroApply").onclick = e => { e.preventDefault(); $("#apply").scrollIntoView({ behavior: "smooth" }); };
-  document.querySelectorAll("[data-photo]").forEach(b => b.onclick = () => { const a = S.fleet[b.dataset.photo]; openPhoto(a.photo, a.name); });
+  document.querySelectorAll("[data-photo]").forEach(b => b.onclick = () => { const a = S.fleet[b.dataset.photo]; openPhoto(fleetArtwork(b.dataset.photo, a.photo), a.name); });
   if ($("#applyForm")) $("#applyForm").onsubmit = async e => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target).entries()); fd.agree = !!e.target.agree.checked;

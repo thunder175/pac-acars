@@ -61,7 +61,7 @@ async function openAirframe(reg, page = 1) {
     $("#detailTitle").textContent = `${a.reg}${a.name ? ` “${a.name}”` : ""} · ${ac.name || a.type}`;
     $("#detailBody").innerHTML = `
       <div class="landing-wrap" style="grid-template-columns:minmax(220px,340px) minmax(0,1fr)">
-        <img src="${esc(displayPhoto(ac.thumb || ac.photo))}" alt="" style="width:100%;border-radius:6px;aspect-ratio:16/9;object-fit:cover">
+        <img src="${esc(displayPhoto(fleetArtwork(a.type, ac.thumb || ac.photo)))}" alt="" style="width:100%;border-radius:6px;aspect-ratio:16/9;object-fit:cover">
         <div class="la-facts">
           <div><span>Now at</span><b>${esc(a.location)}</b><small>${esc(a.status)}</small></div>
           <div><span>Hours / cycles</span><b>${esch(a.hours || 0)} / ${a.cycles || 0}</b></div>

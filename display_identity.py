@@ -1,5 +1,6 @@
 """Optional, installation-owned website labels and theme packages. The unmodified static shell is the PAC default."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from hashlib import sha256
 from html import escape
 from io import BytesIO
@@ -67,6 +68,16 @@ def _identity(values):
 _COLORS = {"--brand", "--brand-wash", "--action", "--action-hover", "--action-wash",
            "--nav-active", "--nav-active-bg", "--nav-menu-active", "--nav-menu-wash"}
 _IMAGE_LIMIT = 1024 * 1024
+_SNAPSHOT_LIMIT = 64 * _IMAGE_LIMIT
+_DEFAULT_FILES = {slot: slot + ".png" for slot in ("logo", "wordmark", "favicon")}
+_SLOTS = set(_DEFAULT_FILES) | {
+    "ill-ramp-night", "ill-briefing-room", "ill-hq-dusk", "ill-main-deck-pac",
+    "ill-767-main-deck-loading", "ill-hangar-777f", "ill-ake-lower-hold",
+} | {"fleet-" + code for code in (
+    "A306F", "A332F", "B722F", "B732F", "B733F", "B738F", "B742F",
+    "B744F", "B748F", "B752F", "B763F", "B77F", "MD11F",
+)}
+_FORMATS = {".png": "PNG", ".webp": "WEBP", ".jpg": "JPEG", ".jpeg": "JPEG"}
 
 
 @dataclass(frozen=True)
@@ -75,6 +86,7 @@ class Package:
     css: str
     urls: dict
     images: dict
+    seasonal: dict
 
 
 def _directory(path):
@@ -109,24 +121,26 @@ def _read(path, limit):
     return data
 
 
-def _png(path):
-    # Decode and re-encode to strip metadata, extra payloads and animation.
-    from PIL import Image
+def _image(path):
+    # Enforce extension/decoder agreement and emit only a single sanitized PNG.
+    from PIL import Image, ImageOps
+
+    formats = [_FORMATS[path.suffix.lower()]]
 
     raw = _read(path, _IMAGE_LIMIT)
     try:
-        with Image.open(BytesIO(raw), formats=["PNG"]) as image:
-            if max(image.size) > 2048 or image.width * image.height > 1048576 or image.is_animated:
+        with Image.open(BytesIO(raw), formats=formats) as image:
+            if max(image.size) > 2048 or image.width * image.height > 1048576 or getattr(image, "n_frames", 1) != 1:
                 raise ValueError("invalid image dimensions or frames")
             image.verify()
-        with Image.open(BytesIO(raw), formats=["PNG"]) as image:
-            pixels = image.convert("RGBA")
+        with Image.open(BytesIO(raw), formats=formats) as image:
+            pixels = ImageOps.exif_transpose(image).convert("RGBA")
             pixels.info.clear()
             output = BytesIO()
             pixels.save(output, "PNG")
             return output.getvalue()
     except Exception as exc:
-        # PNG decoders can also raise struct, zlib and palette errors. An
+        # Image decoders can also raise struct, zlib and palette errors. An
         # optional corrupt asset must never prevent the worker from starting.
         raise ValueError("invalid image") from exc
 
@@ -140,6 +154,51 @@ def _palette(colors):
     return ";".join(f"{key}:{colors[key]}" for key in sorted(colors))
 
 
+def _files(mapping):
+    if not isinstance(mapping, dict) or not mapping.keys() <= _SLOTS:
+        raise ValueError("invalid artwork slots")
+    for filename in mapping.values():
+        if (not isinstance(filename, str)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,119}\.[A-Za-z]+", filename)
+                or Path(filename).suffix.lower() not in _FORMATS
+                or re.match(r"(?i)(con|prn|aux|nul|com[0-9]|lpt[0-9]) *\.", filename)):
+            raise ValueError("invalid artwork filename")
+    return mapping
+
+
+def _artwork(folder, files, seasonal):
+    if not isinstance(seasonal, dict) or any(not re.fullmatch(r"0[1-9]|1[0-2]", m) for m in seasonal):
+        raise ValueError("invalid calendar month")
+    standard = {**_DEFAULT_FILES, **_files(files)}
+    months = {int(month): _files(mapping) for month, mapping in seasonal.items()}
+    images, cache = {}, {}
+
+    def load(mapping, required=False):
+        urls = {}
+        for slot, filename in mapping.items():
+            if filename not in cache:
+                try:
+                    data = _image(folder / filename)
+                except (OSError, ValueError):
+                    logging.getLogger(__name__).warning("Unavailable theme image for %s", slot)
+                    cache[filename] = None
+                else:
+                    digest = sha256(data).hexdigest()
+                    images[digest] = data
+                    if sum(map(len, images.values())) > _SNAPSHOT_LIMIT:
+                        raise ValueError("oversized artwork snapshot")
+                    cache[filename] = f"/theme-assets/{digest}.png"
+            if cache[filename]:
+                urls[slot] = cache[filename]
+            elif required and slot in _DEFAULT_FILES:
+                raise ValueError("missing required artwork")
+        return urls
+
+    urls = load(standard, required=True)
+    overrides = {month: load(mapping) for month, mapping in months.items()}
+    return urls, images, overrides
+
+
 def _package(root, key):
     folders = discover(root)
     if not isinstance(key, str) or key not in folders:
@@ -151,14 +210,11 @@ def _package(root, key):
     css = ":root{" + _palette(manifest.pop("palette", None)) + "}"
     if "darkPalette" in manifest:
         css += 'html[data-theme="dark"]{' + _palette(manifest.pop("darkPalette")) + "}"
+    files = manifest.pop("assets", {})
+    seasonal = manifest.pop("seasonal", {})
     identity = _identity(manifest)
-    images, urls = {}, {}
-    for role in ("logo", "wordmark", "favicon"):
-        data = _png(folder / (role + ".png"))
-        digest = sha256(data).hexdigest()
-        images[digest] = data
-        urls[role] = f"/theme-assets/{digest}.png"
-    return Package(identity, css, urls, images)
+    urls, images, overrides = _artwork(folder, files, seasonal)
+    return Package(identity, css, urls, images, overrides)
 
 
 def resolve(path: Path, static: Path):
@@ -225,6 +281,10 @@ def _render(source: str, identity: Identity, package=None) -> bytes:
         urls = package.urls
         header = header.replace('src="/static/pac-wordmark-white.png"', f'src="{urls["wordmark"]}"')
         header = header.replace('class="brand"', f'class="brand" data-logo="{urls["logo"]}"', 1)
+        artwork = {slot: url for slot, url in urls.items() if slot not in _DEFAULT_FILES}
+        if artwork:
+            encoded = escape(json.dumps(artwork, sort_keys=True, separators=(",", ":")))
+            header = header.replace('class="brand"', f'class="brand" data-artwork="{encoded}"', 1)
         icon = '<link rel="icon" href="/static/favicon.png">'
         if page.count(icon) != 1 or page.count("</head>") != 1:
             raise ValueError("missing theme slot")
@@ -239,6 +299,12 @@ class Page:
     body: bytes
     etag: str
     images: dict = field(default_factory=dict)
+    seasonal: dict = field(default_factory=dict)
+
+    def for_date(self, today=None):
+        if not self.seasonal:
+            return self
+        return self.seasonal.get((today or datetime.now(timezone.utc)).month, self)
 
 
 def load_page(path: Path, static: Path):
@@ -250,9 +316,19 @@ def load_page(path: Path, static: Path):
         source = (static / "index.html").read_bytes()
         package = selected if isinstance(selected, Package) else None
         identity = package.identity if package else selected
-        body = _render(source.decode("utf-8"), identity, package)
-        key = sha256(source + str(identity.revision).encode() + body).hexdigest()
-        return Page(body, key, package.images if package else {})
+
+        def snapshot(active):
+            body = _render(source.decode("utf-8"), identity, active)
+            key = sha256(source + str(identity.revision).encode() + body).hexdigest()
+            return Page(body, key, active.images if active else {})
+
+        standard = snapshot(package)
+        if not package or not package.seasonal:
+            return standard
+        # Keep every validated digest available for older tabs across the change.
+        months = {month: snapshot(replace(package, urls={**package.urls, **urls}))
+                  for month, urls in package.seasonal.items() if urls}
+        return replace(standard, seasonal=months)
     except (ValueError, OSError, RecursionError):
         logging.getLogger(__name__).warning("Incompatible display identity shell. Using the bundled PAC page.")
         return None

@@ -110,3 +110,76 @@ def test_header_slots(tmp_path):
     assert b'data-example="1"' in themes.load_page(path, static).body
     index.write_text(shell.replace('rel="icon"', 'rel="other"'), encoding="utf-8")
     assert themes.load_page(path, static) is None
+
+
+def add_artwork(folder):
+    """Small, distinct synthetic images for calendar and browser checks."""
+    manifest = folder / "theme.json"
+    obj = json.loads(manifest.read_bytes())
+    obj["assets"] = {"logo": "Company Mark.PNG", "ill-ramp-night": "Ramp.JPG",
+                     "fleet-B77F": "Freighter.webp", "ill-hangar-777f": "Freighter.webp"}
+    obj["seasonal"] = {"12": {"wordmark": "Winter.png", "ill-ramp-night": "Snow.jpeg",
+                              "favicon": "missing.webp"}}
+    manifest.write_text(json.dumps(obj))
+    (folder / "logo.png").rename(folder / "Company Mark.PNG")
+    exif = Image.Exif()
+    exif[270] = "private"
+    for name, color in [("Ramp.JPG", "gold"), ("Freighter.webp", "teal"),
+                        ("Winter.png", "white"), ("Snow.jpeg", "blue")]:
+        Image.new("RGB", (80, 45), color).save(folder / name, exif=exif.tobytes())
+
+
+def test_seasonal_artwork(tmp_path):
+    from datetime import date
+    from io import BytesIO
+
+    path, folder = install(tmp_path)
+    add_artwork(folder)
+    page = themes.load_page(path, STATIC)
+    winter = page.for_date(date(2026, 12, 1))
+    assert page.for_date(date(2026, 11, 30)) is page
+    assert winter is page.for_date(date(2026, 12, 31))
+    assert page.for_date(date(2027, 1, 1)) is page
+    assert winter.etag != page.etag
+    assert len(page.images) == 7 and winter.images is page.images
+    assert b"Snow.jpeg" not in winter.body and b"Company Mark" not in page.body
+    for data in page.images.values():
+        with Image.open(BytesIO(data)) as image:
+            assert image.format == "PNG" and not image.getexif()
+            assert b"private" not in data
+    (folder / "Snow.jpeg").write_bytes(b"broken")
+    (folder / "Winter.png").unlink()
+    fallback = themes.load_page(path, STATIC)
+    assert fallback.for_date(date(2026, 12, 15)).body == page.body
+    (folder / "Freighter.webp").unlink()
+    assert b"fleet-B77F" not in themes.load_page(path, STATIC).body
+
+
+def test_asset_boundaries(tmp_path, monkeypatch):
+    path, folder = install(tmp_path)
+    manifest = folder / "theme.json"
+    obj = json.loads(manifest.read_bytes())
+
+    def load(**fields):
+        manifest.write_text(json.dumps({**obj, **fields}))
+        return themes.load_page(path, STATIC)
+
+    for bad in ("../x.png", "/tmp/x.png", "sub/x.jpg", r"..\x.png", "C:x.jpg", "https://x/x.jpg",
+                "a.png\x00.jpg", ".hidden.png", "CON.jpg", "x.svg", "x.js", "x.webp?v=1", 1, None):
+        assert load(assets={"logo": bad}) is None, bad
+    for bad in (None, [], {"script": "x.png"}, {"fleet-not-a-type": "x.png"}):
+        assert load(assets=bad) is None
+    for bad in ([], {"00": {}}, {"13": {}}, {"1": {}}, {"12": {"favicon": "../x.png"}}):
+        assert load(seasonal=bad) is None
+    for bad in (b"<svg/>", (folder / "logo.png").read_bytes(), b"A" * 1048577):
+        (folder / "fake.jpg").write_bytes(bad)
+        assert load(assets={"logo": "fake.jpg"}) is None
+    Image.new("RGB", (32, 32)).save(folder / "moving.webp", save_all=True,
+                                  append_images=[Image.new("RGB", (32, 32), "red")])
+    assert load(assets={"wordmark": "moving.webp"}) is None
+    if os.name != "nt":
+        (folder / "linked.png").symlink_to(FIXTURE / "logo.png")
+        assert load(assets={"logo": "linked.png"}) is None
+        assert b"ill-hq-dusk" not in load(assets={"ill-hq-dusk": "linked.png"}).body
+    monkeypatch.setattr(themes, "_SNAPSHOT_LIMIT", 1)
+    assert load(assets={"wordmark": "logo.png"}) is None
