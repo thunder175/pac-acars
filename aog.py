@@ -93,7 +93,7 @@ def _hub_for(station, code, ctx):
         d = ctx["gc_distance_nm"](s["lat"], s["lon"], a["lat"], a["lon"])
         if best is None or d < best[0]:
             best = (d, h)
-    return best[1] if best else "KCVG"
+    return best[1] if best else HUBS[0]
 
 
 def _mission(con, case, kit, hub, ctx, now):
@@ -109,7 +109,7 @@ def _mission(con, case, kit, hub, ctx, now):
         return None
     types.sort(key=lambda c: fleet[c].get("max_payload_lbs") or 0)   # smallest suitable first
     busy = {r[0] for r in con.execute("SELECT id FROM urgent WHERE status IN ('open','booked') OR created > ?", (now - 2 * 86400,))}
-    n = next((n for n in AOG_IDS if f"PAC{n}" not in busy), None)
+    n = next((n for n in AOG_IDS if f"{ctx.get('FLIGHT_PREFIX', 'PAC')}{n}" not in busy), None)
     if n is None:
         return None
     frame = con.execute("SELECT reg, type FROM airframes WHERE status='Available' AND location=? AND type IN (%s) ORDER BY type"
@@ -118,7 +118,7 @@ def _mission(con, case, kit, hub, ctx, now):
     block = round(45 + dist / (ac0.get("cruise_ktas") or 450) * 60 * 1.05)
     expires = now + BOOK_WINDOW_H * 3600
     city = d.get("city") or d["icao"]
-    m = {"id": f"PAC{n}", "title": f"AOG recovery: {case['reg']} at {city}", "category": "Urgent", "priority": "Critical",
+    m = {"id": f"{ctx.get('FLIGHT_PREFIX', 'PAC')}{n}", "title": f"AOG recovery: {case['reg']} at {city}", "category": "Urgent", "priority": "Critical",
          "urgent": True, "urgent_kind": "AOG recovery", "aog_case": case["id"], "origin": o, "destination": d,
          "aircraft": types, "suggested_airframe": frame["reg"] if frame else None,
          "cargo": kit["contents"], "payload_lbs": kit["weight_lbs"], "distance_nm": round(dist), "target_block_min": block,

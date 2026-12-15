@@ -164,7 +164,7 @@ if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(fitT); fitT =
 document.fonts?.ready.then(fitNav);
 
 addEventListener("hashchange", () => {
-  const pm = location.hash.match(/^#pilots\/(PAC\d{4})$/i);       // a pilot's profile: #pilots/PAC0002
+  const pm = location.hash.match(/^#pilots\/([A-Z]{2,5}\d{4,})$/i);       // a pilot's profile: #pilots/PAC0002
   if (pm) { if (S.pilotOpen !== pm[1].toUpperCase() || $("#view-pilots").hidden) openPilot(pm[1].toUpperCase()); return; }
   const v = location.hash.slice(1);
   if (/^career\/(overview|qualifications|wallet|activities|awards)$/.test(v)) {

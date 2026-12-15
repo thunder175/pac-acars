@@ -88,6 +88,9 @@ def _hm(minutes):
 
 def _airline_block(st):
     notes = (st.get("si_notes") or "").strip()
+    if operator := C.get("airline"):
+        return (f"Virtual cargo airline: {operator['name']}. ICAO {operator['icao']}, "
+                f"radio callsign {operator['callsign']}. Main hub: {operator['hubs'][0]}.\n{notes}").strip()
     return "\n".join(x for x in [
         "Virtual airline: Pagani Air Cargo (PAC), a cargo airline. ICAO PGI, radio callsign PAGANI.",
         "Slogan: \"Move the Impossible!\"",
@@ -118,7 +121,8 @@ def _flight_block(pid, booking):
     ofp = booking.get("ofp") or {}
     fn = booking.get("flight_number") or m.get("id", "")
     num = re.sub(r"\D", "", str(fn))
-    lines = [f"Booked flight: {fn} (callsign PAGANI {num or fn})",
+    callsign = (C.get("airline") or {}).get("callsign", "PAGANI")
+    lines = [f"Booked flight: {fn} (callsign {callsign} {num or fn})",
              f"Mission: {m.get('title', '')}",
              f"Route: {_airport(m['origin']['icao'])} to {_airport(m['destination']['icao'])}"]
     if m.get("category") or m.get("priority"):
@@ -200,6 +204,10 @@ def build(pid):
     booking = C["load_booking"](pid)
     airline, pilot = _airline_block(st), _pilot_block(pid)
     flight = _flight_block(pid, booking) if booking else "The pilot has no PAC flight booked right now."
+    if C.get("airline"):
+        # The PAC service instructions name its own operating desk and procedures.
+        context = "\n\n".join([airline, pilot, flight if booking else "No flight booked."])
+        return {k: _clip(context) for k in ("crew_data", "dispatcher_data", "copilot_data", "skyops_data")}
     category = ((booking or {}).get("mission") or {}).get("category") or ""
     crew = "\n\n".join([airline, pilot, flight,
         "Cabin crew guidance: this is a freighter, so there's no passenger service. Speak to the pilots and any "

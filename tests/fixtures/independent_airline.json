@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Example Freight",
+  "pilot_prefix": "EX",
+  "founder_number": 41,
+  "founder_name": "Sample Founder",
+  "founder_rank": "Captain",
+  "icao": "XFT",
+  "callsign": "EXAMPLE",
+  "hubs": ["KSEA", "KSFO"],
+  "starting_capital": 1250000,
+  "airframes": [{"reg": "NT01EX", "type": "B738F", "base": "KSEA"}],
+  "routes": [{"number": 2401, "origin": "KSEA", "destination": "KSFO"}]
+}

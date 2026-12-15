@@ -560,8 +560,9 @@ def enrich(d):
     ocity, octry = place(o)
     hd = d.get("handlers") or {}
     op = d.get("operator") or {}
-    carrier = (op.get("name") or "Pagani Air Cargo").upper()
-    code = (op.get("code") or "PAC").upper()
+    captain = d["captain"] if isinstance(d.get("captain"), dict) else {}
+    carrier = (op.get("name") or captain.get("airline_name") or "Pagani Air Cargo").upper()
+    code = (op.get("code") or captain.get("airline_code") or "PAC").upper()
     stamp = lambda t: t.strftime("%d%b %H%MZ").upper()  # noqa: E731
     for s in sh:
         if full(s):

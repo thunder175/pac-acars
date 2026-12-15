@@ -31,6 +31,8 @@ NETWORKS = ("Your choice", "VATSIM", "IVAO", "Either network", "Offline")
 
 
 def register(app, g):
+    home = g["AIRLINE"]["hubs"][0] if g.get("AIRLINE") else HOME
+
     def db():
         c = sqlite3.connect(g["DB_PATH"], timeout=10)
         c.row_factory = sqlite3.Row
@@ -51,7 +53,7 @@ def register(app, g):
             c.execute("INSERT OR REPLACE INTO group_flight_config (key, data) VALUES (?,?)", (key, json.dumps(data)))
 
     def config():
-        return get("config", DEFAULTS)
+        return get("config", dict(DEFAULTS, enabled=False, voice="") if g.get("AIRLINE") else DEFAULTS)
 
     def start_for(day, cfg):
         hh, mm = (int(x) for x in cfg["time"].split(":"))
@@ -72,7 +74,7 @@ def register(app, g):
         that flew out are already in place for the return. Both legs are in the scheduled network and 737-friendly."""
         by = {(r["origin"]["icao"], r["destination"]["icao"]): r for r in g["ROUTES"].values()}
         ok = lambda r: r and "B738F" in r.get("aircraft", []) and 250 <= r.get("distance_nm", 0) <= 1000
-        out = [(r, by.get((r["destination"]["icao"], HOME))) for r in g["ROUTES"].values() if r["origin"]["icao"] == HOME and ok(r)]
+        out = [(r, by.get((r["destination"]["icao"], home))) for r in g["ROUTES"].values() if r["origin"]["icao"] == home and ok(r)]
         return sorted([(a, b) for a, b in out if ok(b)], key=lambda x: x[0]["id"])
 
     def auto_route(event_id):

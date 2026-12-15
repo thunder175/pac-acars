@@ -370,7 +370,7 @@ def register(app, g):
     def cash(con):
         import economics
         s = g["settings"]()
-        start = float(s.get("starting_capital") or economics.DEFAULT_START_CAPITAL)
+        start = economics.starting_capital(s, independent=bool(g.get("AIRLINE")))
         prof = company.operating_profit(con)
         shares = con.execute("SELECT COALESCE(SUM(amount),0) FROM wallet WHERE kind IN ('profit_share','base_pay','role_stipend')").fetchone()[0]
         return round(start + prof - shares + company.ledger_total(con))

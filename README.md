@@ -8,6 +8,8 @@ opens in your browser at http://localhost:5050.
 
 ## Install (Windows)
 
+For a separate airline, follow the [initialization guide](docs/airline-initialization.md) before first start.
+
 1. Install Python 3.10 or newer from python.org (tick "Add Python to PATH").
 2. Double-click `start.bat`. The first run creates a virtual environment and
    installs Flask and the SimConnect library, then opens the app.

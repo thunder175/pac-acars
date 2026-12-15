@@ -14,6 +14,16 @@ import fuel_pricing
 DEFAULT_FUEL_PRICE = fuel_pricing.DEFAULT_FUEL_PRICE
 DEFAULT_CHARTER_RESERVATION_FACTOR = 0.95
 DEFAULT_START_CAPITAL = 100_000_000
+
+
+def starting_capital(settings, *, independent):
+    """Legacy sites treated zero as unset. Keep their balances intact on upgrade."""
+    value = settings.get("starting_capital")
+    if independent and value == 0:
+        return 0.0
+    return float(value or DEFAULT_START_CAPITAL)
+
+
 LB_PER_GAL = 6.7
 WIDEBODIES = {"A306F", "A332F", "B763F", "MD11F", "B77F", "B742F", "B744F", "B748F"}
 THREE_CREW = {"B722F", "B742F"}
