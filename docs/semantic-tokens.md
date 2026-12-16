@@ -6,6 +6,8 @@ their original order. No loader or administrator setting is required.
 [Display identity](display-identity.md) controls selected labels only. Its JSON
 does not accept CSS, palette names or arbitrary styling.
 
+See [theme packages](theme-packages.md#header-controls-and-guidance) for optional header, wordmark, accent, outline and decorative progress overrides.
+
 ## Contract
 
 Set presentation roles on the document root. A custom property that references

@@ -305,7 +305,7 @@ async function staffPilotSupport() {
       ["Operations", ["Fleet", "Live map", "Stations", "Cargo inventory", "Cargo network", "Track a shipment"]],
       ["My career", ["Career", "Logbook", "My stats", "Shop", "Finance"]],
       ["Crew room", ["Crew mail", "Pilots", "Roster & flight log", "Gallery", "What's new"]],
-      ["Learn", ["PAC Academy", "Handbook", "Cargo guide", "Downloads", "Report a problem"]]];
+      ["Learn", [airlineBrand.shortName === "PAC" ? "PAC Academy" : "Flight academy", "Handbook", "Cargo guide", "Downloads", "Report a problem"]]];
     const management = [["Livery library", "liveries"], ["Media", "creative"], ["Commercial", "commercial"],
       ["Fleet & maintenance", "fleet"], ["Ops desk", "operations"], ["Academy desk", "academy"]];
     const item = x => `<span class="tag grey" style="margin:3px">${esc(x)}</span>`;

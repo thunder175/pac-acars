@@ -24,8 +24,8 @@ html[data-design="classic"] .pac-nav-v2 .pilot{margin-left:auto}
 html[data-design="loadsheet"] .pac-nav-v2 .nav-panel{position:static;min-width:0;box-shadow:none;border:0;background:#ffffff0d;margin:0 10px;padding:4px}
 html[data-design="loadsheet"] .pac-nav-v2 .nav-panel button{color:#fff;white-space:normal}
 html[data-design="loadsheet"] .pac-nav-v2 .nav-panel button:hover,html[data-design="loadsheet"] .pac-nav-v2 .nav-panel button[aria-current="true"]{background:#ffffff20;color:#fff}
-html[data-design="loadsheet"] .pac-nav-v2 nav .nav-disclosure{width:100%;height:42px;text-align:left;padding:0 22px;border:0;background:transparent;color:#d8dbe0;font:inherit}
-html[data-design="loadsheet"] .pac-nav-v2 .nav-current{box-shadow:inset 3px 0 #d00000;background:#ffffff12}
+html[data-design="loadsheet"] .pac-nav-v2 nav .nav-disclosure{width:100%;height:42px;text-align:left;padding:0 22px;border:0;background:transparent;color:var(--header-fg,#d8dbe0);font:inherit}
+html[data-design="loadsheet"] .pac-nav-v2 .nav-current{box-shadow:inset 3px 0 var(--outline-border,#d00000);background:#ffffff12}
 html[data-design="loadsheet"] .pac-nav-v2 .account-group{width:100%}
 html[data-theme="dark"] .pac-nav-v2 .nav-panel{background:#22272e;border-color:#464b54}
 html[data-theme="dark"] .pac-nav-v2 .nav-panel button{color:#fff}

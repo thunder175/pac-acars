@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "presentationApi": 1,
+  "revision": 2,
+  "id": "cpx",
+  "displayName": "Capitol Logistics",
+  "metaTitle": "Capitol Logistics · Flight Operations",
+  "palette": {
+    "--brand": "#D36E03",
+    "--brand-wash": "#FBECDD",
+    "--action": "#A65200",
+    "--action-hover": "#813F00",
+    "--action-wash": "#FBECDD",
+    "--nav-active": "#9B4F00",
+    "--nav-active-bg": "#D36E0329",
+    "--nav-menu-active": "#9B4F00",
+    "--nav-menu-wash": "#FBECDD",
+    "--header-bg": "#373B3E",
+    "--header-fg": "#FFFFFF",
+    "--accent-text": "#914900",
+    "--outline-fg": "#914900",
+    "--outline-border": "#D36E03",
+    "--outline-surface": "#FFFFFF",
+    "--selection": "#914900",
+    "--interaction": "#914900",
+    "--selection-wash": "#FBECDD",
+    "--interaction-wash": "#FBECDD",
+    "--decor-progress": "#D36E03"
+  },
+  "darkPalette": {
+    "--brand": "#D36E03",
+    "--brand-wash": "#39291C",
+    "--action": "#AE5B08",
+    "--action-hover": "#984C04",
+    "--action-wash": "#39291C",
+    "--nav-active": "#F3B570",
+    "--nav-active-bg": "#D36E0333",
+    "--nav-menu-active": "#F3B570",
+    "--nav-menu-wash": "#39291C",
+    "--header-bg": "#373B3E",
+    "--header-fg": "#FFFFFF",
+    "--accent-text": "#F3B570",
+    "--outline-fg": "#F3B570",
+    "--outline-border": "#D36E03",
+    "--outline-surface": "#1D2127",
+    "--selection": "#F3B570",
+    "--interaction": "#F3B570",
+    "--selection-wash": "#39291C",
+    "--interaction-wash": "#39291C",
+    "--decor-progress": "#D36E03"
+  },
+  "assets": {
+    "logo": "cpx-emblem.webp",
+    "wordmark": "wordmark.webp",
+    "favicon": "cpx-emblem.webp"
+  },
+  "seasonal": {
+    "12": {
+      "wordmark": "xmas-header-logo.webp"
+    }
+  },
+  "wordmarkWidth": 184
+}

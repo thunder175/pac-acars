@@ -62,13 +62,13 @@ html[data-design="loadsheet"] header {
   align-items: stretch;
   gap: 0;
   padding: 0 0 18px;
-  background: var(--rail-bg);
-  color: var(--rail-text);
+  background: var(--header-bg,var(--rail-bg));
+  color: var(--header-fg,var(--rail-text));
   overflow-y: auto;
   scrollbar-width: thin;
 }
 html[data-design="loadsheet"] header .brand {
-  background: var(--brand);
+  background: var(--header-bg,var(--brand));
   padding: 22px 22px 18px;
   display: flex;
   flex-direction: column;
@@ -79,7 +79,7 @@ html[data-design="loadsheet"] header .brand {
 html[data-design="loadsheet"] header .brand img { height: 30px; width: auto; }
 html[data-design="loadsheet"] header .brand span {
   display: block;
-  color: #fff;
+  color: var(--header-fg,#fff);
   font-size: 13.5px;
   font-weight: 600;
   opacity: .92;
@@ -110,7 +110,7 @@ html[data-design="loadsheet"] header nav > button {
   border-left: 3px solid transparent;
   border-bottom: 0;
   background: none;
-  color: var(--rail-text);
+  color: var(--header-fg,var(--rail-text));
   font: 500 15px/1 var(--font);
   text-align: left;
   cursor: pointer;
@@ -151,7 +151,7 @@ html[data-design="loadsheet"] header .pilot > button {
   border-radius: 2px;
   background: transparent;
   border: 1px solid rgba(255, 255, 255, .22);
-  color: var(--rail-text);
+  color: var(--header-fg,var(--rail-text));
   font: 600 14px var(--font);
 }
 html[data-design="loadsheet"] header .pilot > button:hover { border-color: #fff; color: #fff; }

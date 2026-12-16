@@ -183,3 +183,15 @@ def test_asset_boundaries(tmp_path, monkeypatch):
         assert b"ill-hq-dusk" not in load(assets={"ill-hq-dusk": "linked.png"}).body
     monkeypatch.setattr(themes, "_SNAPSHOT_LIMIT", 1)
     assert load(assets={"wordmark": "logo.png"}) is None
+
+
+def test_wordmark_width(tmp_path):
+    selector, folder = install(tmp_path)
+    path = folder / "theme.json"
+    base = json.loads(path.read_text())
+    for width in (True, 63, 321, "120px", "url(x)"):
+        path.write_text(json.dumps(dict(base, wordmarkWidth=width)))
+        assert themes.load_page(selector, STATIC) is None
+    for width in (64, 320):
+        path.write_text(json.dumps(dict(base, wordmarkWidth=width)))
+        assert themes.load_page(selector, STATIC) is not None

@@ -63,12 +63,12 @@ function paperNote(b) {
     ${!b.ofp ? '<p><b>Import your final SimBrief OFP first.</b> A later plan change requires a new signature.</p>' : ''}
     <p>${required ? '<b>Flight tracking is blocked until you sign.</b>' : signed ? '' : 'Signing is optional under the current staff rule.'}</p>
     <a class="btn" href="/dispatch" target="_blank" rel="noopener">${signed ? 'View signed release' : 'Review and sign release →'}</a>
-    <button class="btn" style="color:#8b0000;background:#fff;border:2px solid #8b0000" type="button" onclick="importRevisedSimbrief(this)">Import revised SimBrief plan</button>
-    ${b.aircraft === 'B738F' ? '<a class="btn" style="color:#8b0000;background:#fff;border:2px solid #8b0000" href="/load-planner" target="_blank" rel="noopener">737 load planner</a>' : ''}
-    ${b.aircraft === 'B722F' ? '<a class="btn" style="color:#8b0000;background:#fff;border:2px solid #8b0000" href="/load-planner-727" target="_blank" rel="noopener">727 load planner</a>' : ''}
-    ${!['B738F', 'B722F'].includes(b.aircraft) && !(b.dispatch || {}).ferry ? '<a class="btn" style="color:#8b0000;background:#fff;border:2px solid #8b0000" href="/load-planner-all" target="_blank" rel="noopener">Load planner</a>' : ''}
-    ${!(b.dispatch || {}).ferry && (b.dispatch || {}).positions?.length ? '<button class="btn" style="color:#8b0000;background:#fff;border:2px solid #8b0000" type="button" onclick="openLoadPlan()" title="Each position and its weight, sized for a phone next to the sim: scan the QR code on it">Load plan for your phone</button>' : ''}
-    <button class="btn" style="color:#8b0000;background:#fff;border:2px solid #8b0000" type="button" onclick="sendToSayIntentions(this)">Send to SayIntentions</button>
+    <button class="btn" style="color:var(--outline-fg,#8b0000);background:var(--outline-surface,#fff);border:2px solid var(--outline-border,#8b0000)" type="button" onclick="importRevisedSimbrief(this)">Import revised SimBrief plan</button>
+    ${b.aircraft === 'B738F' ? '<a class="btn" style="color:var(--outline-fg,#8b0000);background:var(--outline-surface,#fff);border:2px solid var(--outline-border,#8b0000)" href="/load-planner" target="_blank" rel="noopener">737 load planner</a>' : ''}
+    ${b.aircraft === 'B722F' ? '<a class="btn" style="color:var(--outline-fg,#8b0000);background:var(--outline-surface,#fff);border:2px solid var(--outline-border,#8b0000)" href="/load-planner-727" target="_blank" rel="noopener">727 load planner</a>' : ''}
+    ${!['B738F', 'B722F'].includes(b.aircraft) && !(b.dispatch || {}).ferry ? '<a class="btn" style="color:var(--outline-fg,#8b0000);background:var(--outline-surface,#fff);border:2px solid var(--outline-border,#8b0000)" href="/load-planner-all" target="_blank" rel="noopener">Load planner</a>' : ''}
+    ${!(b.dispatch || {}).ferry && (b.dispatch || {}).positions?.length ? '<button class="btn" style="color:var(--outline-fg,#8b0000);background:var(--outline-surface,#fff);border:2px solid var(--outline-border,#8b0000)" type="button" onclick="openLoadPlan()" title="Each position and its weight, sized for a phone next to the sim: scan the QR code on it">Load plan for your phone</button>' : ''}
+    <button class="btn" style="color:var(--outline-fg,#8b0000);background:var(--outline-surface,#fff);border:2px solid var(--outline-border,#8b0000)" type="button" onclick="sendToSayIntentions(this)">Send to SayIntentions</button>
   </section>`;
 }
 let revisedSimbriefBusy = false;

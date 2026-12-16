@@ -51,9 +51,10 @@ A minimal example of `theme.json` follows.
 * Supply a nonempty `palette`. Optional `darkPalette` overrides individual
   entries when the existing resolved theme is dark, including automatic mode.
   Both maps accept only six or eight hex digits following #. Omitted roles retain
-  the underlying values. The only [approved properties](semantic-tokens.md) are
+  the underlying values. The original [palette properties](semantic-tokens.md) are
   `--brand`, `--brand-wash`, `--action`, `--action-hover`, `--action-wash`,
   `--nav-active`, `--nav-active-bg`, `--nav-menu-active` and `--nav-menu-wash`.
+  Additional optional roles are described under Header, controls and guidance below.
   Check contrast manually across modes and layouts. Validation covers syntax
   and role isolation. Component-specific dark overrides can still take precedence.
 * Supply the three required standard images. Their default filenames are
@@ -183,3 +184,20 @@ The map stand marker uses the same wordmark. Original static URLs still work.
 Run `python tools/run_tests.py theme_package` in an isolated checkout with the
 project's browser dependencies. Keep new roles or asset slots behind explicit
 validation and test absent configuration, PAC defaults and package isolation.
+
+### Header, controls and guidance
+
+Both palettes accept optional hex colors for `--header-bg`, `--header-fg`,
+`--accent-text`, `--outline-fg`, `--outline-border` and `--outline-surface`.
+Use `--decor-progress` for onboarding and achievement progress. Selected controls
+use `--selection` and `--selection-wash`. Links and interactive accents use
+`--interaction` and `--interaction-wash`. Existing status and focus colors
+retain their own roles. Check text contrast against the actual surface in each mode.
+
+The optional top-level integer `wordmarkWidth` accepts 64 through 320 CSS pixels.
+The header limits the image to the available width, 36% of the viewport and
+48 pixels of height, preserving the artwork's aspect ratio.
+
+The [Capitol Logistics V2 candidate](../examples/themes/cpx-v2/theme.json)
+reuses the three V1 artwork files and December mapping. To preview it, copy
+the V1 package into an isolated data directory and replace only its theme.json.

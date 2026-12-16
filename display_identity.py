@@ -66,7 +66,9 @@ def _identity(values):
 
 # A package may only customize the first four rows of docs/semantic-tokens.md.
 _COLORS = {"--brand", "--brand-wash", "--action", "--action-hover", "--action-wash",
-           "--nav-active", "--nav-active-bg", "--nav-menu-active", "--nav-menu-wash"}
+           "--nav-active", "--nav-active-bg", "--nav-menu-active", "--nav-menu-wash",
+           "--header-bg", "--header-fg", "--accent-text", "--outline-fg", "--outline-border", "--outline-surface",
+           "--selection", "--selection-wash", "--interaction", "--interaction-wash", "--decor-progress"}
 _IMAGE_LIMIT = 1024 * 1024
 _SNAPSHOT_LIMIT = 64 * _IMAGE_LIMIT
 _DEFAULT_FILES = {slot: slot + ".png" for slot in ("logo", "wordmark", "favicon")}
@@ -152,7 +154,12 @@ def _palette(colors):
     for color in colors.values():
         if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?", color):
             raise ValueError("invalid color")
-    return ";".join(f"{key}:{colors[key]}" for key in sorted(colors))
+    declarations = [f"{key}:{colors[key]}" for key in sorted(colors)]
+    if "--selection-wash" in colors:
+        declarations.append("--selection-wash-local:" + colors["--selection-wash"])
+    if "--action" in colors:
+        declarations.append("--theme-action:" + colors["--action"])
+    return ";".join(declarations)
 
 
 def _files(mapping):
@@ -211,6 +218,12 @@ def _package(root, key):
     css = ":root{" + _palette(manifest.pop("palette", None)) + "}"
     if "darkPalette" in manifest:
         css += 'html[data-theme="dark"]{' + _palette(manifest.pop("darkPalette")) + "}"
+    if "wordmarkWidth" in manifest:
+        width = manifest.pop("wordmarkWidth")
+        if type(width) is not int or not 64 <= width <= 320:
+            raise ValueError("invalid wordmark width")
+        css += (f"html body>header.pac-nav-v2 a.brand img{{width:{width}px;height:auto;"
+                "max-width:min(100%,36vw);max-height:48px;object-fit:contain;object-position:left center}")
     files = manifest.pop("assets", {})
     seasonal = manifest.pop("seasonal", {})
     public = manifest.pop("publicWebsite", False)
@@ -288,6 +301,8 @@ def _render(source: str, identity: Identity, package=None) -> bytes:
     header = brand.replace('aria-label="Pagani Air Cargo home"', f'aria-label="{name} home"')
     header = header.replace('alt="Pagani Air Cargo"', f'alt="{name}"')
     if package:
+        if identity.name != "Pagani Air Cargo":
+            page = page.replace(">PAC Academy</button>", ">Flight academy</button>")
         urls = package.urls
         header = header.replace('src="/static/pac-wordmark-white.png"', f'src="{urls["wordmark"]}"')
         header = header.replace('class="brand"', f'class="brand" data-logo="{urls["logo"]}"', 1)

@@ -69,6 +69,17 @@ def check(page, design, theme):
     assert color(".board-tabs button", "borderBottomColor") == "rgb(0, 112, 105)"
     page.locator(primary).focus()
     assert color(primary, "outline") == ring
+    page.add_style_tag(content=":root{--header-bg:#373b3e;--header-fg:#eeeeee;--accent-text:#f3b570;"
+                               "--outline-fg:#f3b570;--outline-border:#d36e03;--decor-progress:#d36e03}")
+    assert color(brand, "backgroundColor") == "rgb(55, 59, 62)"
+    page.locator(".mb-card").focus()
+    assert focused == snapshot(page)
+    page.evaluate("""() => document.body.insertAdjacentHTML('beforeend',
+        '<button class="btn ghost">Back</button><div class="start-meter"><i></i></div><div class="kicker">Next</div>')""")
+    assert color(".btn.ghost", "color") == "rgb(243, 181, 112)"
+    assert color(".btn.ghost", "borderLeftColor") == "rgb(211, 110, 3)"
+    assert color(".start-meter i", "backgroundColor") == "rgb(211, 110, 3)"
+    assert color("div.kicker", "color") == "rgb(243, 181, 112)"
 
 
 if __name__ == "__main__":
