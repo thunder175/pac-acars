@@ -64,7 +64,7 @@ html[data-design="loadsheet"] .dp-stn b { font-family: var(--stencil); font-weig
 .dp-more > .ls-table-wrap { margin: 0; }
 .dp-ready { font-size: 13.5px; color: var(--ok-ink); background: var(--ok-wash); padding: 9px 12px; border-left: 4px solid #25844b; max-width: none !important; }
 .linkish { background: none; border: 0; padding: 0; color: var(--interaction); text-decoration: underline; cursor: pointer; font: inherit; }
-html[data-theme="dark"] .linkish { color: #ff8f8f; }
+html[data-theme="dark"] .linkish { color: var(--accent-text,#ff8f8f); }
 .dp-operator { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); padding: 10px 14px; background: var(--white); font-size: 14px; }
 .dp-operator img { height: 40px; width: auto; max-width: 180px; object-fit: contain; background: #fff; }
 .dp-pane .px-cargo { margin: 0; }
