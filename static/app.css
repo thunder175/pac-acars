@@ -59,8 +59,8 @@ h3{font-weight:700;font-size:15px;margin:0 0 6px}
 .muted{color:var(--steel)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:3px;padding:10px 18px;font-weight:700;cursor:pointer;border:2px solid var(--action);background:var(--action);color:var(--on-accent);text-decoration:none;font-size:15px}
 .btn:hover{background:var(--action-hover);border-color:var(--action-hover)}
-.btn.ghost{background:transparent;color:var(--outline-fg,var(--action));border-color:var(--outline-border,var(--action))}
-.btn.ghost:hover{background:var(--action-wash)}
+.btn.ghost{background:transparent;color:var(--outline-fg,var(--action));border-color:var(--outline-border,var(--ghost-border,var(--action)))}
+.btn.ghost:hover{--ghost-border:var(--action-hover);background:var(--action-wash)}
 .btn[disabled]{opacity:.4;cursor:not-allowed}
 .btn.small{padding:6px 12px;font-size:13px}
 
