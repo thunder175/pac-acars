@@ -150,7 +150,11 @@ function ottoReview(r, showTimes = true) {
       ["Route distance", r.distance_nm == null ? null : fmt(Math.round(r.distance_nm)) + " nm"],
       ["Modeled block", aviation.block(r.block_min)], ["Modeled airborne", aviation.block(r.flight_min)],
       ...(r.plan ? [["OFP identifier", r.plan.identity], ["Generated", stamp(r.plan.generated)], ["Source", r.plan.provenance]] : []),
-      ...(showTimes ? [["Planned departure", stamp(r.planned_out)], ["Estimated arrival", stamp(r.planned_in)]] : [])])}
+      ...(showTimes ? [["Planned departure", stamp(r.planned_out)],
+        ["Departure local", ottoLocalTime(r.planned_out, r.airport_zones?.[r.origin])],
+        ["Estimated arrival", stamp(r.planned_in)],
+        ["Arrival local", ottoLocalTime(r.planned_in, r.airport_zones?.[r.destination],
+          aviation.zoned(r.planned_out, r.airport_zones?.[r.origin])?.day)]] : [])])}
     <h4>Payload and fuel plan</h4>
     ${ottoDefinition([["Selected payload", `${ottoPounds(r.payload_lbs)} selected`],
       ["Maximum payload", ottoPounds(r.room_lbs)], ["Payload utilization", r.room_lbs ? Math.round(100*r.payload_lbs/r.room_lbs) + "%" : "—"],
@@ -194,7 +198,7 @@ async function staffOtto() {
   const query = new URLSearchParams(location.hash.split("?")[1]);
   state.priorities = {dep:query.get("dep") || "", arr:query.get("arr") || "", type:"", mode:"", hours:"48", outcome:"positive", sort:"contribution", page:1};
   let dispatchMode = query.get("tab") === "positioning" ? "positioning" : "scheduled";
-  let updatePriorities;
+  let updatePriorities, updateAirportClock = () => {};
   const airportCache = new Map();
   function searchAirports(query) {
     const key = query.trim().toUpperCase();
@@ -398,7 +402,7 @@ async function staffOtto() {
           `<button type="button" class="btn ghost small" data-flight-action="${value}">${label}</button>`).join("")}</div>` : ""}
         <form class="staff-form otto-action" data-action-form hidden></form>
         ${ottoReview(r, false)}
-        ${r.positioning ? `<p>Sector ${r.positioning.sequence} of ${r.positioning.sectors.length}</p>${ottoItinerary(r.positioning)}` : ""}
+        ${r.positioning ? `<p>Sector ${r.positioning.sequence} of ${r.positioning.sectors.length}</p>${ottoItinerary(r.positioning, r.airport_zones)}` : ""}
         <h4>Cargo manifest</h4>${r.shipments.length ? `<ul>${r.shipments.map(item =>
           `<li>${esc(item.awb)} · ${esc(item.contents)} · ${ottoPounds(item.weight_lbs)}</li>`).join("")}</ul>` : "<p>Empty positioning</p>"}
         <h4>Settlement</h4>${record.settlement ? ottoDefinition([
@@ -486,12 +490,14 @@ async function staffOtto() {
             <option value="estimated">PAC Estimated Flight Plan</option><option value="simbrief">SimBrief Operational Flight Plan</option></select></label>
           <label class="field">Loading mode <select name="loading_mode"><option value="positioning">Empty Positioning</option>
             <option value="commercial">Commercial Cargo</option></select></label></div>
-          <div data-positioning-aircraft></div><div data-positioning-cargo hidden></div>
+          <div data-positioning-aircraft></div><dl class="otto-airport-times" data-airport-times hidden></dl>
+          <div data-positioning-cargo hidden></div>
           <div class="staff-actions"><button class="btn">Plan positioning route</button></div>
           <p role="status" data-positioning-status></p><div data-positioning-plan></div></div>
           <aside class="otto-release-summary" data-release-summary></aside></form>`;
         wireDispatchMode();
-        wireOttoPositioning(work.querySelector("form"), positioningFleet.aircraft, searchAirports, post, finishDispatch);
+        updateAirportClock = wireOttoPositioning(work.querySelector("form"), positioningFleet, searchAirports,
+                                                 post, finishDispatch, now);
       } catch (error) { if (active() && attempt === version) viewError(error); }
       return;
     }
@@ -601,6 +607,7 @@ async function staffOtto() {
             <option value="estimated">PAC Estimated Flight Plan</option><option value="simbrief">SimBrief Operational Flight Plan</option>
           </select></label>
         </div>
+        <dl class="otto-airport-times" data-airport-times></dl>
         ${choices.aircraft_issue ? `<p class="notice">${esc(choices.aircraft_issue)}</p>` : ""}
         <p role="status" data-plan></p>
         <div data-positioning hidden><label class="otto-check"><input type="checkbox" name="confirm_empty">
@@ -634,6 +641,7 @@ async function staffOtto() {
       let generatedId = "", zoneConfirmation = null;
       let quote = null, staleQuote = false;
       const summaryHost = form.querySelector("[data-release-summary]");
+      const airportTimes = form.querySelector("[data-airport-times]");
       const method = () => form.elements.planning_method.value;
       const setZone = (assessment, token = null) => {
         zone.hidden = !assessment;
@@ -659,7 +667,20 @@ async function staffOtto() {
         room:method() === "simbrief" ? committedPlan?.plan.room_lbs ?? plan?.max_payload_lbs : plan?.room_lbs,
         volume:plan?.volume_m3
       }), () => changeRelease("cargo"));
+      const times = () => {
+        const depart = form.elements.departure_mode?.value === "later"
+          ? Date.parse(form.elements.departure.value + "Z") / 1000 : now();
+        const out = quote?.planned_out ?? choices.scheduled_out ?? (Number.isFinite(depart) ? depart : null);
+        const minutes = (method() === "simbrief" ? committedPlan?.plan : plan)?.block_min;
+        return {out, arrival:quote?.planned_in ?? (out != null && minutes != null ? out + minutes*60 : null)};
+      };
+      const updateTimes = () => ottoAirportTimes(airportTimes, {
+        origin:source.dep, destination:source.arr, zones:quote?.airport_zones || choices.airport_zones || {},
+        now:now(), ...times()
+      });
+      updateAirportClock = updateTimes;
       function selection() {
+        updateTimes();
         const limit = picker.update();
         if (limit) prepareStatus.textContent = limit;
         else if (prepareStatus.dataset.capacity === "1") prepareStatus.textContent = "";
@@ -681,7 +702,7 @@ async function staffOtto() {
           room:quote?.room_lbs ?? inputPlan?.room_lbs, volume:quote?.available_volume_m3 ?? plan?.volume_m3,
           fuel:quote?.fuel?.block ?? inputPlan?.fuel?.block, fob:quote?.onboard_fuel_lbs ?? inputPlan?.onboard_fuel_lbs,
           uplift:quote?.uplift_lbs ?? inputPlan?.uplift_lbs, block:quote?.block_min ?? inputPlan?.block_min,
-          arrival:quote?.planned_in ?? inputPlan?.estimated_in, review:quote, stale:staleQuote
+          arrival:times().arrival, review:quote, stale:staleQuote
         });
       }
       const automatic = cargo.querySelector("[data-auto-cargo]");
@@ -725,6 +746,7 @@ async function staffOtto() {
         selection();
       }
       form.querySelector("[data-back]").onclick = proposal ? showPriorities : showSearch;
+      form.elements.departure?.addEventListener("input", updateTimes);
       form.onchange = event => changeRelease(event.target.name);
       function changeRelease(field) {
         invalidate();
@@ -858,10 +880,15 @@ async function staffOtto() {
   }
   root.querySelector("[data-refresh]").onclick = refresh;
   buttonList.forEach(button => button.onclick = () => selectTab(button.dataset.tab));
-  let lastPoll = Date.now();
+  let lastPoll = Date.now(), airportMinute;
   const timer = setInterval(() => {
     if (!active()) { clearInterval(timer); return; }
     tick();
+    const minute = Math.floor(now()/60);
+    if (state.tab === "dispatch" && !document.hidden && airportMinute !== minute) {
+      airportMinute = minute;
+      updateAirportClock();
+    }
     if (state.tab === "active" && !document.hidden && !dialog.open && Date.now()-lastPoll >= 20000) {
       lastPoll = Date.now();
       refresh();
