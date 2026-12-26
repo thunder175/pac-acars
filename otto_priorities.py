@@ -109,7 +109,7 @@ def quote(con, context, source, network, frame, eligible, pressure, onward, now,
     status = "uncertain" if incomplete else "positive" if result["profit"] > 0 else "nonpositive"
     return dict(**load, **{key: result[key] for key in ("schedule", "registration", "aircraft", "flight_number",
                 "origin", "destination", "planned_out", "planned_in", "block_min", "payload_lbs", "room_lbs", "review",
-                "revenue", "cost", "profit", "costs", "volume_m3", "available_volume_m3")}, cargo_ids=body["cargo_ids"],
+                "revenue", "cost", "profit", "costs", "volume_m3", "available_volume_m3", "range_advisory")}, cargo_ids=body["cargo_ids"],
                 mode=source.get("scheduling_model", "legacy" if network == "legacy" else "advanced"),
                 revenue_reasons=dict(Counter(s["sector_revenue"]["reason"] if s["sector_revenue"] else "unverified"
                                              for s in result["shipments"])),
@@ -181,8 +181,9 @@ def search(con, context, args, now, actor, *, money=True):
     ready_types = {code: {f["type"] for f in tails} for code,tails in frames.items()}
 
     def equipment_at_origin(row):
-        return any(not scheduled_aircraft.type_problem(row["mission"],code,context,estimate,fleet=fleet)
-                   for code in ready_types.get(row["dep"],()))
+        return any(not scheduled_aircraft.type_problem(row["mission"], code, context, estimate, fleet=fleet,
+                                                       enforce_nominal_range=False)
+                   for code in ready_types.get(row["dep"], ()))
 
     source_rows.sort(key=lambda r: (not equipment_at_origin(r), -queue.get((r["dep"], r["arr"]), 0),
                                    -top[r["dep"]], r.get("out", now), r["id"]))
@@ -214,11 +215,12 @@ def search(con, context, args, now, actor, *, money=True):
             coverage["assessed"] += 1
             src, dst, mission = r["dep"], r["arr"], r["mission"]
             matching = [f for f in frames[src] if not scheduled_aircraft.operating_problem(
-                dict(f), mission, context, rules, estimate, fleet=fleet)]
+                dict(f), mission, context, rules, estimate, fleet=fleet, enforce_nominal_range=False)]
             matching.sort(key=lambda f: (f["type"] not in r["types"], f["reg"]))
             if not matching:
                 remote = any(f["location"] != src and (not kind or f["type"] == kind)
-                    and not scheduled_aircraft.type_problem(mission, f["type"], context, estimate, fleet=fleet)
+                    and not scheduled_aircraft.type_problem(mission, f["type"], context, estimate, fleet=fleet,
+                                                            enforce_nominal_range=False)
                     and not scheduled_aircraft.commitment_problem(con, f, now) for f in all_frames)
                 blocked.append(dict(flight=r["flight"], dep=src, arr=dst,
                                     reason="No compatible ready aircraft at origin.", positioning_dependent=remote))
