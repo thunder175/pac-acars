@@ -49,6 +49,19 @@ def seed_quotes(app):
         con.execute("UPDATE airframes SET location='KSEA' WHERE reg IN (?,?)",(remote[0],inbound[0]))
         con.execute("UPDATE airframes SET status='Grounded' WHERE location='PANC'")
         con.execute("UPDATE airframes SET status='Grounded' WHERE location='VHHH' AND type='MD11F' AND reg<>?", (loss[0],))
+        import cargo_revenue
+        import interline_commercial
+
+        sid = loss[1]
+        bridge_id = "TEST-DC03-INTERLINE"
+        shipment = json.loads(con.execute("SELECT data FROM cargo_shipments WHERE id=?", (sid,)).fetchone()[0])
+        shipment["interline"] = {"from_va": "TEST", "bridge_id": bridge_id}
+        con.execute("UPDATE cargo_shipments SET booking_key=?,source_awb=?,data=? WHERE id=?",
+                    ("INTERLINE:" + bridge_id, bridge_id, json.dumps(shipment), sid))
+        con.execute("""INSERT INTO bridge_inbound(bridge_id,shipment_id,awb,from_va,gateway,dest,status,taken_at)
+            VALUES (?,?,?,'TEST','VHHH','PANC','taken',?)""", (bridge_id, sid, loss[2], now))
+        cargo_revenue.remember(con, interline_commercial.terms(shipment, bridge_id, "VHHH", "PANC", app._airport_nm,
+                                                               interline_commercial.DEFAULT))
         con.execute("UPDATE cargo_shipments SET reserved_booking_key='synthetic-hold' WHERE id=?",(secured[1],))
         con.execute("UPDATE cargo_movements SET details=? WHERE shipment_id=?",(json.dumps({"deadline":now+22000}),further[1]))
     return full, loss, remote, oversized, further, secured
@@ -83,6 +96,9 @@ def test_priorities_reuse_real_otto_dispatch_and_leave_no_reservations():
         _, long_review = submit(admin, token, dict(network="legacy", source_id=long_haul["schedule"]["id"],
             registration=loss[0], cargo_ids=long_haul["cargo_ids"]), commit=False)
         assert long_review["range_advisory"] == advisory
+        assert loss[1] in long_haul["cargo_ids"]
+        assert long_haul["interline_revenue_cents"] == long_review["cargo_revenue"]["interline_revenue_cents"] > 0
+        assert long_review["revenue"] == long_haul["revenue"] and long_haul["profit"] < 0
         assert priority("KCLT","KCVG")["blocked"]
         missing = priority("PANC","KCVG")
         assert any(r["positioning_dependent"] for r in missing["blocked"]),missing

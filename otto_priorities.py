@@ -100,6 +100,10 @@ def quote(con, context, source, network, frame, eligible, pressure, onward, now,
         qualifications.append("Some connecting AWBs lack timely observed or dated onward service evidence.")
     if waiting or load["road_lbs"]:
         qualifications.append("Arrival here does not establish final delivery.")
+    interline = (result.get("cargo_revenue") or {}).get("interline_revenue_cents")
+    if any((shipment.get("sector_revenue") or {}).get("treatment") == "interline_reciprocal"
+           for shipment in result["shipments"]):
+        qualifications.append("May carry reciprocal Interline freight without an internal tariff.")
     unverified = {"external_unresolved", "unresolved"}
     incomplete = (result["pricing"] != "Tariff" or any(
         s["sector_revenue"] is None or s["sector_revenue"]["reason"] in unverified for s in result["shipments"])
@@ -116,7 +120,8 @@ def quote(con, context, source, network, frame, eligible, pressure, onward, now,
                 contribution_hour=round(60*result["profit"]/result["block_min"]) if not incomplete and result["block_min"] else None,
                 utilization=round(100*result["payload_lbs"]/room, 1) if room else None, estimate=status,
                 origin_shed=pressure[src], destination_shed=destination, onward_covered_awbs=len(covered),
-                onward_awbs=len(waiting), qualifications=qualifications, destination_pressure=congestion and bool(waiting or load["road_lbs"]),
+                onward_awbs=len(waiting), qualifications=qualifications,
+                interline_revenue_cents=interline, destination_pressure=congestion and bool(waiting or load["road_lbs"]),
                 stranded=len(covered) < len(waiting), estimated_at=now)
 
 
@@ -256,7 +261,7 @@ def search(con, context, args, now, actor, *, money=True):
                                    -ranks[sort](x), x["planned_out"], x["registration"]))
     if not money:
         for item in candidates:
-            for key in ("revenue", "cost", "profit", "contribution_hour", "costs", "estimate", "revenue_reasons", "review"):
+            for key in ("revenue", "cost", "profit", "contribution_hour", "costs", "estimate", "revenue_reasons", "review", "interline_revenue_cents"):
                 item.pop(key, None)
             item["qualifications"] = [s for s in item["qualifications"] if not s.startswith("A material commercial")]
     page, size = otto.page_args(args)
