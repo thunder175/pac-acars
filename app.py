@@ -550,6 +550,8 @@ def prepare_database(con, *, legacy_checkpoint=None):
         transfers.migrate(con)
         cargo_network.migrate(con)
         cargo_revenue.migrate(con)
+        import interline_commercial
+        interline_commercial.backfill(con, _airport_nm)
         con.execute("""CREATE INDEX IF NOT EXISTS idx_staff_cargo_configuration ON staff_role_audit(audit_id)
             WHERE action='cargo_demand_configuration' AND role_id='cargo_demand_management'""")
         con.execute("CREATE INDEX IF NOT EXISTS idx_cargo_shipments_created ON cargo_shipments(created_at)")
