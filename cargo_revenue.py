@@ -222,7 +222,7 @@ def prepare(con, booking, distance, *, road_delivery=None, ground_delivery_ids=N
                 basis = _distance(distance, origin, final) or 0
                 rate = service_tariff(shipment.get("service"), basis)
                 kg = chargeable_kg(shipment, mission)
-                terms = _terms(sid, sid, "tariff", origin, final, basis, rate, kg, weight,
+                terms = frozen_terms(sid, sid, "tariff", origin, final, basis, rate, kg, weight,
                                round(kg * rate * 100), "native_order")
             elif tariff is not None and kind in ("unpaid", "unpaid_legacy_onward"):
                 origin, final = row["origin"], row["destination"]
