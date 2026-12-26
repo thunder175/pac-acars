@@ -143,7 +143,7 @@ def exercise(browser, origin, *, secure, pilot, frame, freight, prior_count):
         assert UUID(key).version == 4 and str(UUID(key)) == key
         assert packet["departure"] is None and packet["source_id"] == "PAC1001"
         assert set(packet["cargo_ids"]) == {row[1] for row in freight}
-        expect(page.get_by_text(f"{prior_count + 1} of 20 committed", exact=False)).to_be_visible()
+        expect(page.locator("[data-policy]")).to_contain_text(f"{prior_count + 1} / 20 committed")
         expect(page.get_by_role("cell", name=frame, exact=False)).to_be_visible()
 
         # Replay from the same origin to exercise the same browser session and confirmation.
@@ -363,7 +363,7 @@ def verify_positioning_workspace(browser, origin, pilot):
         assert A.va.job_by_id(offer["id"]) == (offer, "open")
         page.get_by_role("button", name="Confirm Otto dispatch and withdraw ferry").click()
         row = page.get_by_role("row").filter(has_text="OT-POS-MD11")
-        expect(row.get_by_text("OTTO — POSITIONING")).to_be_visible()
+        expect(row.get_by_text("Empty positioning")).to_be_visible()
         assert A.va.job_by_id(offer["id"]) == (offer, "expired")
         origin_filter = page.get_by_label("Origin airport")
         origin_filter.fill("Brisbane Airport")
@@ -373,7 +373,7 @@ def verify_positioning_workspace(browser, origin, pilot):
         page.get_by_role("button", name="Filter flights").click()
         expect(row).to_be_visible()
         row.get_by_role("button", name="Details").click()
-        expect(page.get_by_text("Positioning sector 1 of 2")).to_be_visible()
+        expect(page.get_by_text("Sector 1 of 2", exact=True)).to_be_visible()
         page.get_by_role("button", name="Close", exact=True).click()
         page.get_by_role("button", name="Flight History").click()
         history = page.get_by_label("Destination airport")
