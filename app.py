@@ -45,6 +45,8 @@ import analysis
 import dispatch
 import wb
 import shipments  # noqa: E402  (air waybills, acceptance and tracking)
+import cargo_manifest
+import cargo_reconciliation
 import cargo_network
 import cargo_revenue
 import acmi
@@ -556,6 +558,7 @@ def prepare_database(con, *, legacy_checkpoint=None):
         transfers.migrate(con)
         cargo_network.migrate(con)
         cargo_revenue.migrate(con)
+        cargo_reconciliation.migrate(con)
         con.execute("""CREATE INDEX IF NOT EXISTS idx_staff_cargo_configuration ON staff_role_audit(audit_id)
             WHERE action='cargo_demand_configuration' AND role_id='cargo_demand_management'""")
         con.execute("CREATE INDEX IF NOT EXISTS idx_cargo_shipments_created ON cargo_shipments(created_at)")
@@ -567,8 +570,6 @@ def prepare_database(con, *, legacy_checkpoint=None):
         acmi_numbers.migrate(con)
         acmi_operations.migrate(con)
         _hoppie_inbox_init(con)
-        import interline_commercial
-        interline_commercial.backfill(con, _airport_nm)
 
 
 
@@ -5509,18 +5510,39 @@ def automatic_cargo(con, mission, aircraft, *, room, pilot_id=None, now=None, el
                                                  item["destination"] != dest, item["awb"]))
     booking = {"mission": cargo_orders.empty_offer(mission), "aircraft": aircraft, "ofp": None,
                "flight_number": mission["id"], "requested_at": now or time.time(), "manifest_seed": "allocation"}
-    selected, remaining = [], room
-    for item in options[:100]:
-        weight = item["gross_weight_lbs"]
-        if weight <= 0 or weight > remaining:
+    captain = {"id": cargo_orders.ORDER_PILOT, "name": "PAC Operations"}
+    empty = dispatch.generate(booking, FLEET, captain)
+    slots = dispatch.transfer_slots(empty)
+    packing = dict(positions=len(slots), max_unit_lbs=max((slot[2] for slot in slots), default=0),
+                   physically_available_lbs=sum(slot[2] for slot in slots))
+    occupied, usable = 0, volume.effective_capacity_m3(FLEET[aircraft])
+    selected, remaining = [], cargo_manifest.weight(room)
+    for item in options:
+        if packing["positions"] == 0 or remaining <= 0:
+            break
+        weight = cargo_manifest.positive(item["gross_weight_lbs"])
+        if weight is None or weight > remaining or weight > packing["physically_available_lbs"]:
+            continue
+        if cargo_manifest.problem(item):
+            continue
+        units = item["data"]["unit_details"]
+        if len(units) > packing["positions"] or any(
+                cargo_manifest.weight(unit["weight_lbs"]) > packing["max_unit_lbs"] * unit["pieces"] for unit in units):
+            continue
+        cube = (item["data"].get("awb_doc") or {}).get("vol_m3")
+        if usable and cube and occupied + cube > usable + .01:
             continue
         try:
-            build_dispatch_with_transfers(booking, [*selected, item], room_lbs=room,
-                                          captain={"id": cargo_orders.ORDER_PILOT, "name": "PAC Operations"})
+            trial = {}
+            manifest = build_dispatch_with_transfers(booking, [*selected, item], room_lbs=room,
+                                                     captain=captain, packing_state=trial)
         except ValueError:
             continue
         selected.append(item)
         remaining -= weight
+        packing = trial
+        if usable:
+            _, occupied = volume.consignment(manifest)
     return selected
 
 
@@ -5541,11 +5563,11 @@ def cargo_transfer_selection(body, mission, aircraft, ofp=None, booking_key=None
         else:
             selected = cargo_network.selected_transfers(con, ids, origin, destination, scheduled_connectivity(con),
                 booking_key, va.current_pilot_id(), mission=mission if unified else None)
-    weight = sum(float(item.get("gross_weight_lbs") or 0) for item in selected)
+    weight = cargo_manifest.total(item["gross_weight_lbs"] for item in selected)
     if weight > room:
         raise ValueError(f"Selected transfer cargo weighs {round(weight):,} lb, more than this aircraft can lift on this leg "
                          f"({room:,} lb with the fuel planned).")
-    return selected, round(weight)
+    return selected, weight
 
 
 def offload_ids(body):
@@ -5554,9 +5576,12 @@ def offload_ids(body):
     return [str(x)[:24] for x in raw[:60] if isinstance(x, str) and x.isprintable()] if isinstance(raw, list) else []
 
 
-def build_dispatch_with_transfers(booking, selected, *, preliminary=False, room_lbs=None, captain=None):
+def build_dispatch_with_transfers(booking, selected, *, preliminary=False, room_lbs=None, captain=None, packing_state=None):
     booking["cargo_transfer_ids"] = [item["id"] for item in selected]
-    booking["cargo_transfer_weight_lbs"] = sum(float(item.get("gross_weight_lbs") or 0) for item in selected)
+    for item in selected:
+        if problem := cargo_manifest.problem(item):
+            raise ValueError(problem)
+    booking["cargo_transfer_weight_lbs"] = cargo_manifest.total(item["gross_weight_lbs"] for item in selected)
     booking["cargo_transfer_unit_count"] = dispatch.transfer_positions_needed(booking["aircraft"], FLEET, selected)
     unified = booking["mission"].get(cargo_orders.SETTING) is True
     if unified or selected:
@@ -5567,14 +5592,18 @@ def build_dispatch_with_transfers(booking, selected, *, preliminary=False, room_
     manifest = dispatch.generate(booking, FLEET, dispatch_pilot() if captain is None else captain)
     if manifest["shipments"]:
         shipments.route_through(manifest, scheduled_connectivity(), booking.get("manifest_seed") or booking["flight_number"])
-    dispatch.attach_transfers(manifest, selected, booking)
+    dispatch.attach_transfers(manifest, selected, booking, packing_state=packing_state)
     dispatch.offload(manifest, booking.get("offload_units") or [])
     manifest["handling"] = shipments.timeline(manifest, None)
     if unified:
-        if (len(manifest["shipments"]) != len(selected)
-                or manifest["totals"]["weight_lbs"] != booking["cargo_transfer_weight_lbs"]
-                or any(not s.get("transfer") for s in manifest["shipments"])):
-            raise ValueError("The load sheet does not match the exact selected AWBs.")
+        loaded = {s["shipment_id"]: s for s in manifest["shipments"] if s.get("transfer")}
+        for item in selected:
+            packed = loaded.get(item["id"])
+            if not packed or packed["awb"] != item["awb"]:
+                raise ValueError(f"AWB {item['awb']} is missing from the generated load sheet.")
+        if (len(loaded) != len(manifest["shipments"]) or len(loaded) != len(selected)
+                or manifest["totals"]["weight_lbs"] != booking["cargo_transfer_weight_lbs"]):
+            raise ValueError("The generated load sheet contains unexpected cargo or payload.")
         ofp = booking.get("ofp")
         if ofp and abs((ofp.get("payload_lbs") or 0) - manifest["totals"]["weight_lbs"]) > 2:
             raise ValueError("The SimBrief payload must match the selected AWBs. Generate a new OFP from this load sheet.")
@@ -5649,9 +5678,10 @@ def plan_loadsheet():
                                           routes=scheduled_connectivity(con), config=config)
     except Exception as e:      # freight for this leg must never break the load sheet
         app.logger.exception("cargo orders (route): %s", e)
+    blocked = []
     with db() as con:
         transfer_options = cargo_network.transfer_options(con, m["origin"]["icao"], m["destination"]["icao"], scheduled_connectivity(con), va.current_pilot_id(),
-            mission=m if m.get(cargo_orders.SETTING) else None)
+            mission=m if m.get(cargo_orders.SETTING) else None, blocked=blocked)
         transfer_notes = cargo_network.notes(con, [x["id"] for x in transfer_options])
     fake = {"mission": m, "aircraft": ac_code, "ofp": None, "flight_number": (m.get("soc") or m.get("soc_basic") or {}).get("number", m["id"]), "requested_at": time.time(),
             "airframe": airframe, "manifest_seed": seed, "offload_units": offload_ids(b)}
@@ -5702,6 +5732,7 @@ def plan_loadsheet():
                                       "notes": [{"text": n["text"], "pilot": n.get("pilot_name") or n["pilot_id"], "station": n["station"]}
                                                 for n in transfer_notes.get(item["id"], [])][-2:]}
                                      for item in transfer_options],
+                "cargo_manifest_exclusions": blocked,
                 "cargo_transfer_ids": [item["id"] for item in transfer_rows],
                 "cargo_transfer_weight_lbs": transfer_weight, "cargo_room_lbs": transfer_room(m, ac_code),
                 cargo_orders.SETTING: m.get(cargo_orders.SETTING) is True,
@@ -6902,7 +6933,8 @@ def file_pirep():
                 detail["cargo_settlement"] = snapshot
                 detail["pay"] = p.get("pay")
                 if p["review_status"] == "Pending":
-                    p["economics"]["cargo_provisional"] = True
+                    p["economics"] = {**p["economics"], "cargo_provisional": True,
+                        "cargo_revenue": cargo_revenue.unposted(p["economics"]["cargo_revenue"], "pending_review")}
                     detail["economics"] = p["economics"]
                     con.execute("UPDATE pireps SET detail=? WHERE id=?", (json.dumps(detail), pid))
                 else:
@@ -7443,26 +7475,45 @@ def logbook():
 
 @app.route("/api/staff/cargo-commercial/<shipment_id>", methods=["GET", "POST"])
 def cargo_commercial_review(shipment_id):
-    if not auth.is_staff():
-        return jsonify(error="Staff only."), 403
     if not re.fullmatch(r"[0-9a-f]{32}", shipment_id):
         return jsonify(error="Shipment unavailable."), 404
     with closing(db()) as con, con:
+        pilot = auth.session_pilot(con)
+        if not auth.scheduling_administrator(con, pilot):
+            return jsonify(error="The CEO or a Site Administrator is required for commercial review."), 403
         if request.method == "POST":
-            if not auth.same_origin_browser_request(app) or not request.is_json:
+            confirmation = flask_session.get("hoppie_csrf_scope")
+            if (not confirmation or request.headers.get("X-Cargo-Confirmation") != confirmation
+                    or not auth.same_origin_browser_request(app) or not request.is_json):
                 return jsonify(error="Submit reconciliation from the signed-in PAC site."), 403
             body = request.get_json(silent=True)
             if not isinstance(body, dict):
                 return jsonify(error="Supply a reconciliation decision."), 400
-            con.execute("BEGIN IMMEDIATE")
+            signer = URLSafeTimedSerializer(app.secret_key, salt="pac-cargo-commercial-review-v1")
             try:
-                cargo_revenue.record_review(con, shipment_id, body.get("disposition"), body.get("eligible_cents"),
-                                            body.get("reference"), auth.current_id())
+                if body.get("action") == "preview":
+                    con.execute("BEGIN")
+                    comparison = cargo_revenue.review_comparison(con, shipment_id, body.get("disposition"),
+                        body.get("eligible_cents"), body.get("reference"), body.get("reason"))
+                    token = signer.dumps(dict(shipment_id=shipment_id, reviewer=pilot["id"],
+                                              operation=uuid4().hex, comparison=comparison))
+                    return jsonify(comparison=comparison, approval=token), 200, {"Cache-Control": "private, no-store"}
+                if body.get("action") != "approve" or not isinstance(body.get("approval"), str):
+                    raise ValueError("Review the dry-run comparison before approving a commercial decision.")
+                try:
+                    approval = signer.loads(body["approval"])
+                except BadData:
+                    raise ValueError("The commercial approval is invalid. Review the decision again.") from None
+                if approval["shipment_id"] != shipment_id or approval["reviewer"] != pilot["id"]:
+                    return jsonify(error="The commercial approval belongs to another AWB or reviewer."), 403
+                con.execute("BEGIN IMMEDIATE")
+                cargo_revenue.approve_review(con, shipment_id, approval["operation"], approval["comparison"], pilot["id"])
             except ValueError as exc:
                 return jsonify(error=str(exc)), 409
         evidence = cargo_revenue.diagnostic(con, shipment_id)
     if not evidence:
         return jsonify(error="Shipment unavailable."), 404
+    evidence["confirmation"] = auth.ensure_website_csrf_scope()
     response = jsonify(evidence)
     response.cache_control.private = True
     response.cache_control.no_store = True
@@ -7597,6 +7648,14 @@ def stock_cargo_orders(*, background=False, force=False, release_reservations=Tr
         with closing(db()) as con, con:
             identity = database_identity(Path(DB_PATH))
             con.execute("PRAGMA busy_timeout=500")
+            if not force:
+                # A routine poll before the next stock cycle needs only a read snapshot.
+                # Recheck the clock after obtaining the writer when a cycle may be due.
+                con.execute("BEGIN")
+                due = cargo_orders.due(con, time.time(), unified=unified)
+                con.rollback()
+                if not due:
+                    return {"created": 0, "withdrawn": 0}
             con.execute("BEGIN IMMEDIATE")
             rules = settings()
             unified = cargo_orders.enabled(rules)
@@ -8475,6 +8534,8 @@ import company
 company.register(app, globals())
 import cargo_management_api
 cargo_management_api.register(app, globals())
+import cargo_integrity_api
+cargo_integrity_api.register(app, db, cargo_management_api.BASE + "/integrity")
 import finance_api
 finance_api.register(app, lambda: DB_PATH, settings)
 import investor_relations
