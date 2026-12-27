@@ -172,13 +172,18 @@ def ops_cte(detail=False):
                                   "'expedited_at',expedited_at)" if detail else "")
 
 
-EXPENSE_DETAIL = """CASE WHEN json_valid(detail) THEN
+def unresolved_commercial_sql(document, path):
+    """The retained indicators of unresolved commercial entitlement."""
+    return f"""COALESCE(json_extract({document},'{path}.cargo_revenue.unresolved_awbs'),0)>0
+        OR COALESCE(json_extract({document},'{path}.cargo_revenue.exceptions.external_unresolved'),0)>0
+        OR COALESCE(json_extract({document},'{path}.cargo_revenue.exceptions.unresolved'),0)>0"""
+
+
+EXPENSE_DETAIL = f"""CASE WHEN json_valid(detail) THEN
         CASE WHEN source='system' THEN json_extract(detail,'$.aircraft_allocation')
              ELSE json_extract(detail,'$.economics.aircraft_allocation') END END aircraft_allocation,
     CASE WHEN json_valid(detail) AND source!='system' THEN
-        COALESCE(json_extract(detail,'$.economics.cargo_revenue.unresolved_awbs'),0)>0
-        OR COALESCE(json_extract(detail,'$.economics.cargo_revenue.exceptions.external_unresolved'),0)>0
-        OR COALESCE(json_extract(detail,'$.economics.cargo_revenue.exceptions.unresolved'),0)>0
+        {unresolved_commercial_sql("detail", "$.economics")}
     ELSE 0 END unresolved_commercial"""
 
 ALLOCATED_COMPLETE = f"({PRICED}) AND cost IS NOT NULL AND aircraft_allocation IS NOT NULL AND NOT unresolved_commercial"

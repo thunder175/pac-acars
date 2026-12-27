@@ -414,10 +414,10 @@ def valid_deadline(value):
     return type(value) in (int, float) and 0 < value < DEADLINE_LIMIT
 
 
-def waiting_clocks_sql(*, unreserved=False):
+def waiting_clocks_sql(*, unreserved=False, include_details=True):
     """Station-entry and original customer promise expressions used in reports."""
     materialization = "MATERIALIZED" if sqlite3.sqlite_version_info >= (3, 35, 0) else ""
-    fields = ",s.status,s.booking_key,s.origin,s.data,s.claimed_by,s.claimed_until" if unreserved else ""
+    fields = ",s.status,s.booking_key,s.origin,s.data,s.claimed_by,s.claimed_until" if unreserved and include_details else ""
     reservations = " AND s.reserved_booking_key IS NULL" if unreserved else ""
     # Claim, booking and release updates are not station-entry events.
     return """WITH waiting_rows AS """ + materialization + """ (
