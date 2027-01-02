@@ -110,22 +110,37 @@ The reconciled runtime passed the full backend suite, the full Chromium suite, b
 
 The first documentation head, `493354714484a6e2f524cafbf608da1bc3a36f38`, passed the backend, packaging, and DB-02 jobs. Chromium passed 77 of 78 test files and failed a SimBrief browser assertion waiting for the reviewed `13,870 lb / 6,291 kg` payload. That test passed three consecutive local retries on the same code. GitHub returned HTTP 403 for a selective rerun, so the normal PR workflow checks this report update. The earlier failure remains in the hosted history. [Initial Chromium result](https://github.com/joemcf09/pac-acars/actions/runs/53323977854/job/165138945305)
 
-## Owner decisions
+## Final owner acceptance
 
-| Acceptance area | Recommendation | Basis |
-|---|---|---|
-| Native classification completeness | **GO** | All 679 cases matched and no unresolved native cases returned |
-| Special-handling compatibility | **GO** | Exact frozen envelopes, DG declarations and NOTOC; compatible and dedicated cargo retained |
-| Consolidation efficiency | **GO** | Identical selected AWBs, positions, payload and tare in the frozen C.2 cohorts |
-| Computational packing efficiency | **GO** | All 16 automatic p95 cells passed with about 97% fewer copy calls in the profiles |
-| Incremental request latency | **NO-GO** | Manual and final tails missed their gates; five-user manual and ACARS live tails include confirmed misses |
-| Concurrent operational performance | **CONDITIONAL GO** | All operations and custody reconciled with improved twenty-user latency; five-user ACARS live tails and twenty-user peak RSS need owner review |
-| Cargo custody | **GO** | Exact reservations and partner handoff; no missing seeded or duplicate AWBs |
-| Financial integrity | **GO** | C.2 commercial quantities and charges match; Treasury difference is $0.00 |
-| Technical merge readiness | **NO-GO** | Latency gate remains outstanding even with green release checks |
-| Owner production deployment | **NO-GO** | Owner decision required for the remaining latency and concurrent memory trade-offs |
-| ULD workstream closeout | **CONDITIONAL GO** | Functional and automatic packing work is ready for owner acceptance once the residual request gates are resolved or explicitly accepted |
+The owner reviewed the ULD-01C.3 evidence and explicitly accepted the measured residual latency and concurrent memory risks for PR #294. The original criteria and failed results remain in force as recorded. The exception is limited to this PR. The prior technical recommendation was NO-GO while those risks awaited an owner decision.
 
-### Copy-ready PAC Roadmap entry
+| Accepted residual risk | Recorded result |
+|---|---|
+| Non-automatic packing latency | 21 of 64 comparisons missed the +10% p95 objective |
+| Fixed-manifest controls | 9 of 16 comparisons missed the p95 objective |
+| Five-user ACARS live latency, initial | 912 ms → 1,347 ms |
+| Five-user ACARS live latency, repeat | 896 ms → 2,112 ms |
+| Five-user manual loadsheet, repeat | 4.81 s → 8.89 s |
+| Twenty-user foreground peak memory | 545 MiB → 707 MiB |
 
-**ULD-01C.3 — Computational Packing Efficiency and Final Consolidation Acceptance.** Draft PR #294 preserves the exact C.2 classification, AWB selection, built positions, tare, DG, custody, and Treasury results. Automatic allocation passed all 16 matched p95 gates with the same freight and roughly 97% fewer recursive copies in the profiles. Manual and final-validation latency gates remain open, with five-user ACARS live p95 misses and higher twenty-user peak request-process memory. Owner decision pending on release and closeout. Track shared SQLite constraints under PAC-PERF, DB-03 and issue #288.
+These measurements remain failed gates or recorded regressions. Owner acceptance resolves the merge decision for the documented risks. Future regressions require their own evaluation. PAC-PERF and database modernization retain the open operational follow-up in [issue #288](https://github.com/joemcf09/pac-acars/issues/288).
+
+| Acceptance area | Final decision |
+|---|---|
+| Native classification completeness | **ACCEPTED** |
+| Electronics classification | **ACCEPTED** |
+| Special-handling compatibility | **ACCEPTED** |
+| Legitimate DG protection | **ACCEPTED** |
+| Consolidation efficiency | **ACCEPTED** |
+| Automatic packing performance | **ACCEPTED** |
+| Manual and final packing latency | **ACCEPTED WITH OWNER EXCEPTION** |
+| Concurrent latency and memory | **ACCEPTED WITH OWNER EXCEPTION** |
+| Cargo custody and integrity | **ACCEPTED** |
+| Financial reconciliation | **ACCEPTED** |
+| Technical merge readiness | **GO WITH DOCUMENTED OWNER EXCEPTION**, subject to the final hosted checks and GitHub mergeability |
+| Production deployment | Pending maintainer authorization |
+| ULD workstream | **COMPLETE** |
+
+The tested evidence head `f08c7ad9a19b79151b47f5faf1d1d6b6ad1b9a59` passed all five hosted checks, including the DB-02 lab. The 19 isolated lifecycle checks cover the server artifact. This closeout changes documentation only. The PR description records the hosted results for the final closeout commit. [Evidence-head CI](https://github.com/joemcf09/pac-acars/actions/runs/53326090100)
+
+[Consolidated PAC Roadmap entry and production verification guide](closeout.md)
